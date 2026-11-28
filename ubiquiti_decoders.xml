@@ -1321,7 +1321,7 @@
   as the message, and the stock symantec-av decoder (prematch: twelve word
   characters and a comma) takes it first; that cannot be changed from a
   custom decoder without breaking symantec-av for real Symantec logs, so
-  those lines are labelled by rule 100324 instead. Lines a switch sends
+  those lines are labelled by rule 100334 instead. Lines a switch sends
   without a timestamp ("Switch-Name 020000000002,USW_FLEX_MINI-2.1.6: INF-DB: ...")
   reach this decoder.
 -->

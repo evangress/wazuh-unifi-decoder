@@ -168,6 +168,22 @@ Nov 22 10:44:00 GW-Name dnsmasq-dhcp[446231]: DHCPOFFER(br0) 192.0.2.47 02:00:00
 # Gateway daemons (debug output).
 # expect: decoder=ubiquiti-syslog rule=100332 level=0
 Nov 22 10:45:48 GW-Name ubios-udapi-server[1626]: svc-utm-service:                +(services):    Keep running service utm
+# live (UXG-Max 6.0.17, 2026-11-28): utmdaemon aborts and the UniFi OS watchdog
+# restarts it. The abort line itself stays at level 0; the restart line alerts.
+# expect: decoder=ubiquiti-syslog rule=100332 level=0
+Nov 28 13:08:54 GW-Name ubios-udapi-server[595825]: *** bit out of range 0 - FD_SETSIZE on fd_set ***: terminated
+# expect: decoder=ubiquiti-syslog rule=100339 level=7
+Nov 28 13:08:54 GW-Name ubios-udapi-server[1626]: process: Watchdog is restarting process utm_daemon_service
+# expect: decoder=ubiquiti-syslog rule=100332 level=0
+Nov 28 13:09:28 GW-Name ubios-udapi-server[1626]: process: Watchdog will restart process utm_daemon_service in 1s
+# expect: decoder=ubiquiti-syslog rule=100339 level=7
+Nov 28 13:09:29 GW-Name ubios-udapi-server[1626]: process: Watchdog is restarting throttled process utm_daemon_service
+# Third restart within 10 minutes.
+# expect: decoder=ubiquiti-syslog rule=100340 level=10
+Nov 28 13:10:30 GW-Name ubios-udapi-server[1626]: process: Watchdog is restarting process utm_daemon_service
+# live: SSH login as a nonexistent user to the gateway. The stock sshd rules already cover it.
+# expect: decoder=sshd rule=5710 level=5
+Nov 28 16:14:49 GW-Name sshd-session[2773014]: Invalid user rt_decoy from 192.168.1.50 port 41036
 # expect: decoder=ubiquiti-syslog rule=100332 level=0
 Nov 22 10:45:49 GW-Name mcad[2201]: ace_reporter.reporter_save_config(): is_setup_completed: true
 # expect: decoder=ubiquiti-syslog rule=100332 level=0
@@ -196,6 +212,27 @@ Nov 28 13:45:06 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: hostapd[15676]: w
 Nov 28 13:45:07 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: hostapd[15676]: wifi1ap5: AP-STA-POSSIBLE-PSK-MISMATCH 02:00:00:00:00:31
 # expect: decoder=symantec-av rule=100336 level=8
 Nov 28 13:45:08 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: hostapd[15676]: wifi1ap5: AP-STA-POSSIBLE-PSK-MISMATCH 02:00:00:00:00:31
+# live (2026-11-28): five SSH logins as a nonexistent user to an access point
+# (dropbear). UniFi sends no CEF event; the stock symantec-av decoder takes the
+# lines. Each attempt logs three lines; only the failure line alerts.
+# expect: decoder=symantec-av rule=100334 level=0
+Nov 28 16:32:53 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32638]: Child connection from 192.168.1.50:54168
+# expect: decoder=symantec-av rule=100337 level=5
+Nov 28 16:32:53 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32638]: Login attempt for nonexistent user from 192.168.1.50:54168
+# expect: decoder=symantec-av rule=100334 level=0
+Nov 28 16:32:53 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32638]: Exit before auth from <192.168.1.50:54168>: Exited normally
+# expect: decoder=symantec-av rule=100337 level=5
+Nov 28 16:32:55 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32685]: Login attempt for nonexistent user from 192.168.1.50:55986
+# expect: decoder=symantec-av rule=100337 level=5
+Nov 28 16:32:57 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32691]: Login attempt for nonexistent user from 192.168.1.50:55998
+# expect: decoder=symantec-av rule=100337 level=5
+Nov 28 16:33:00 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32694]: Login attempt for nonexistent user from 192.168.1.50:56000
+# The fifth failure within 2 minutes raises the brute-force rule.
+# expect: decoder=symantec-av rule=100338 level=10
+Nov 28 16:33:02 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32696]: Login attempt for nonexistent user from 192.168.1.50:56012
+# synthetic: wrong password for an existing user (standard dropbear wording, not yet seen live).
+# expect: decoder=symantec-av rule=100337 level=5
+Nov 28 16:40:10 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: dropbear[32710]: Bad password attempt for 'ui' from 192.168.1.50:56100
 # Switch output sent without a syslog timestamp.
 # expect: decoder=ubiquiti-device rule=100333 level=0 fields=unifi_device_mac,unifi_device_firmware,unifi_device_process
 Switch-Name 020000000002,USW_FLEX_MINI-2.1.6.762: INF-DB: Send normal inform to [http://192.0.2.30:8080/inform] aes_gcm 1 Time 6208529
