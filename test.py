@@ -22,6 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 DECODER_FILE = REPO / "ubiquiti_decoders.xml"
 BASE_RULE = "100010"
+MAX_REGEX = 1023  # characters per regex or prematch; analysisd does not start with more
 CEF_HEADER = re.compile(r"\|Ubiquiti\|([^|]*)\|([^|]*)\|(\d+)\|([^|]*)\|(\d+)\|(.*)$")
 
 
@@ -71,6 +72,23 @@ def undecoded_keys(samples):
         for key in cef[5]:
             if key not in known:
                 problems.append(f"line {s['line']}: no decoder for key '{key}'")
+    return problems
+
+
+def decoder_problems():
+    """Static check: limits and pairs in the decoder file that wazuh-logtest does not report clearly."""
+    xml = re.sub(r"<!--.*?-->", "", DECODER_FILE.read_text(), flags=re.S)
+    variables = dict(re.findall(r'<var name="(\w+)">(.*?)</var>', xml, re.S))
+    problems, parents = [], []
+    for name, body in re.findall(r'<decoder name="([^"]+)">(.*?)</decoder>', xml, re.S):
+        for tag, regex in re.findall(r"<(prematch|regex)\b[^>]*>(.*?)</", body, re.S):
+            full = re.sub(r"\$(\w+)", lambda m: variables[m[1]], regex)
+            if len(full) > MAX_REGEX:
+                problems.append(f"{name}: {tag} has {len(full)} characters, Wazuh allows {MAX_REGEX}")
+            if tag == "prematch" and "<parent>" not in body and name == "ubiquiti":
+                parents.append(regex[regex.index("Ubiquiti"):])
+    if len(set(parents)) != 1:
+        problems.append("the two ubiquiti parents do not list the same event types")
     return problems
 
 
@@ -165,7 +183,7 @@ def run_logtest(container, logs):
     )
     results = []
     for block in proc.stdout.split("**Phase 1:")[1:]:
-        res = {"decoder": None, "fields": {}, "rule": None, "level": None}
+        res = {"decoder": None, "fields": {}, "rule": None, "level": None, "description": ""}
         phase2 = block.split("**Phase 2:", 1)[-1].split("**Phase 3:", 1)
         for m in re.finditer(r"^\t([^:\n]+): '(.*)'$", phase2[0], re.M):
             res["fields"][m.group(1)] = m.group(2)
@@ -175,6 +193,8 @@ def run_logtest(container, logs):
                 res["rule"] = m.group(1)
             if m := re.search(r"^\tlevel: '(\d+)'", phase2[1], re.M):
                 res["level"] = m.group(1)
+            if m := re.search(r"^\tdescription: '(.*)'$", phase2[1], re.M):
+                res["description"] = m.group(1)
         results.append(res)
     return results
 
@@ -221,7 +241,7 @@ def main():
         return scan_archives(args)
 
     samples = load_all(args.samples)
-    failures = undecoded_keys(samples)
+    failures = undecoded_keys(samples) + decoder_problems()
 
     if not args.no_reload:
         def ossec_log():
@@ -243,10 +263,12 @@ def main():
 
     for s, res in zip(samples, results):
         errors = check(s, res)
+        if s["file"] == "events.log":
+            errors += [f"ordinary event has the marker {m}" for m in ("unifi_ambiguous", "unifi_unlisted") if m in res["fields"]]
         summary = f"line {s['line']:>3}  {res['decoder'] or '-':<10} rule {res['rule'] or '-':<6} level {res['level'] or '-':<2}"
         if errors:
-            failures.extend(f"line {s['line']}: {e}" for e in errors)
-            print(f"FAIL {summary}  " + "; ".join(errors))
+            failures.extend(f"{s['file']} line {s['line']}: {e}" for e in errors)
+            print(f"FAIL {s['file']} {summary}  " + "; ".join(errors))
         elif args.verbose:
             print(f"ok   {summary}")
 
