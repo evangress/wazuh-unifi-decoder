@@ -36,6 +36,8 @@ GUARDED = {
 OPEN = {
     ("Wired Client Disconnected", ("UNIFIclientHostname",)),
     ("Device Reconnected", ("UNIFIconnectedToDevicePort",)),
+    ("Device Offline", ("UNIFIconnectedToDeviceIp",)),
+    ("Device Offline", ("UNIFIconnectedToDevicePort", "UNIFIconnectedToDeviceIp")),
     ("Config Modified", ("src",)),
     ("Teleport Client Connected", ("src",)),
     ("Threat Detected and Blocked", ("proto", "spt", "dpt", "act", "UNIFIrisk")),
