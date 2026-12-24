@@ -35,6 +35,46 @@ def operations(decoder):
             yield *next(iter(item.items())), False
 
 
+CLIENT_NAMES = ("UNIFIclientAlias UNIFIclientHostname UNIFIsrcClientAlias UNIFIsrcClientHostname UNIFIdstClientAlias "
+                "UNIFIdstClientHostname UNIFIwifiName UNIFIdstDomain suser UNIFIsettingsChanges UNIFIsettingsEntry").split()
+
+
+def plant(simulator, lines):
+    """Put every key the samples use into every client-chosen name of every kind of event.
+
+    Yield (line, field) for each planted value that comes out as a field. Also yield if the
+    event loses its finding or gets no ambiguous-event finding.
+    """
+    kinds = {line.split("|")[5]: line for line in lines if "|Ubiquiti|" in line}
+    keys = sorted({key for line in kinds.values() for key in re.findall(r"\s([A-Za-z0-9]+)=", line)})
+    for line in kinds.values():
+        usual = set(simulator.detect(simulator.decode(line)))
+        for name in CLIENT_NAMES:
+            if f" {name}=" not in line:
+                continue
+            for key in keys:
+                if key.lower().endswith("clienthostname"):
+                    continue  # May be missing; a client that plants it only sets its own name.
+                for planted in (f"{name}=x {key}=PLANTED ", f"{name}=x {key}=PLANTED UNIFIadmin=PLANTED src=192.0.2.99 "):
+                    hostile = line.replace(f"{name}=", planted, 1)
+                    event = simulator.decode(hostile)
+                    del event["event"]["original"]
+                    for path, value in leaves(event):
+                        if "PLANTED" in str(value) or "192.0.2.99" in str(value):
+                            yield hostile, f"{path} is {value!r}"
+                    found = set(simulator.detect(event))
+                    if "ambiguous-event" not in found or len(found) < len(usual) + 1:
+                        yield hostile, f"rules are {sorted(found)}"
+
+
+def leaves(event, path=""):
+    for key, value in event.items():
+        if isinstance(value, dict):
+            yield from leaves(value, f"{path}{key}.")
+        else:
+            yield path + key, value
+
+
 def check(schema_path=None):
     problems = []
     integration, decoders, rules = read_content()
@@ -129,6 +169,8 @@ def check(schema_path=None):
             problems.append(f"sample {label}: {problem}")
         if len(set(matched) - {"ambiguous-event"}) > 1:
             problems.append(f"sample {label}: {len(matched)} findings")
+    for line, text in plant(simulator, [line for _, line, entry in pairs if "line" not in entry]):
+        problems.append(f"planted key: {text} in {line}")
     return problems, len(decoders), len(rules), len(fields), len(pairs), sorted(set(rules) - hit)
 
 

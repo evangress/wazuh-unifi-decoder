@@ -10,11 +10,11 @@
 | --- | --- |
 | `integration/integration.yml` | The integration `unifi`, which holds everything else |
 | `integration/decoders/` | Five decoders: an entry point, and one each for CEF events, DNS filtering, DHCP and Wi-Fi password failures |
-| `integration/rules/` | 39 rules |
+| `integration/rules/` | 40 rules |
 | `load.py` | Loads all of it through the API. Needs only Python 3 (written with 3.14) |
 | `logtest.py` | Sends `samples/events.log` through the server's `/logtest` and compares the results |
 | `MAPPING.md` | Every 4.14 field and rule and what became of it |
-| `tests/` | Expected results and offline tests |
+| `tests/` | Expected results, generated hostile lines and offline tests |
 
 ## Install in a lab
 
@@ -105,6 +105,7 @@ rsyslog machine. The decoders accept `CEF:0|`, `CEF: 0|`, `CEF[123]: 0|` and lin
   are also in standard fields such as `source.ip`. [MAPPING.md](MAPPING.md) has the full list.
 - **Most rules look at `event.action`.** The CEF decoder sets it once per event, so an event gives at most one
   finding.
+  The exception is `ambiguous-event`, see "Names that look like log fields".
 - **A specific rule wins over the event's severity.** The severity rules only see events without a rule of
   their own.
 - **No counting rules.** 100113 (many blocked DNS lookups) and 100336 (many Wi-Fi password failures) cannot be
@@ -112,6 +113,39 @@ rsyslog machine. The decoders accept `CEF:0|`, `CEF: 0|`, `CEF[123]: 0|` and lin
 - **Fewer levels.** 10, 12 and 13 are all `high`.
 - **Every decoded line is stored.** So the internal messages of gateways, access points and switches, which 4.14
   decodes and keeps silent, are not decoded here.
+
+## Names that look like log fields
+
+UniFi writes names without quotes. A client that calls itself `x src=192.0.2.1 UNIFIadmin=root` therefore adds two
+fields to the line. Anyone who can join the network, or only be seen by it, can choose such a name.
+
+The CEF decoder does not believe them:
+
+- **Names chosen by clients** (client alias and host name, foreign Wi-Fi network, VPN account, remote host name,
+  and changed settings, which may quote them). The keys from the first such name to the end of the line must be
+  exactly the keys of that kind of event, in their order. Otherwise nothing from that name on becomes a field.
+  The order comes from `samples/events.log`; the lists are in `integration/decoders/unifi-cef.yml`.
+- **Names set by administrators** (devices, networks, policies, administrators) in the part before. Here only the next
+  key and repeated keys are checked.
+
+An event that fails is still stored and still gets the finding of its kind, because the kind comes from the CEF
+header. It also gets the tag `unifi-ambiguous` and the finding `ambiguous-event` (medium). The full line is in
+`event.original`.
+
+This has a price: **an event of a kind, or from a UniFi version, whose keys are not in the lists is reported as
+ambiguous too** if it contains a client name, and its client fields stay empty. If you see `ambiguous-event` for ordinary
+events, please open an issue with an anonymised line.
+
+What stays open:
+
+- **A key that the real event should have but lacks.** If UniFi writes "WiFi Client Connected" without
+  `UNIFIclientIp`, a host name `x UNIFIclientIp=192.0.2.1` puts the planted address exactly where the real one
+  would be. Nothing in the line tells them apart, so `source.ip` is then the planted address. This works only with
+  the one missing key. `tests/hostile.yml` holds this case as "KNOWN GAP".
+- **The name itself** is always what the client says it is. A host name can also be planted through the alias when the
+  event has none.
+- **An administrator** can plant fields through device, network, policy or account names if the event lacks the
+  key that the check looks for.
 
 ## Tests without a server
 
@@ -121,7 +155,8 @@ python3 tests/offline_check.py --schema /path/to/fields.csv
 ```
 
 `test_tools.py` runs both scripts against a small fake API on 127.0.0.1. `offline_check.py` checks field names,
-rules, the mapping document and all samples with a simulator of the few engine functions used here.
+rules, the mapping document and all samples with a simulator of the few engine functions used here. It also plants
+every known key in every client-chosen name of the samples and fails if a planted value becomes a field.
 `fields.csv` is part of Wazuh's `wazuh-indexer-plugins` repository, in `wcs/stateless/events/main/docs/`.
 
 Both follow the documentation. They find mistakes in these files, but they cannot show that Wazuh 5.0 behaves

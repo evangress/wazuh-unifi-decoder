@@ -168,6 +168,13 @@ class Simulator:
             if not match:
                 raise Failed
             return match[1]
+        if name == "regex_extract_all":
+            found = [match[1] or "" for match in rx(values[1]).finditer(values[0])]
+            if not found:
+                raise Failed
+            return found
+        if name == "join":
+            return values[1].join(values[0])
         if name == "to_int":
             if not re.fullmatch(r"[+-]?\d+", str(values[0])):
                 raise Failed
