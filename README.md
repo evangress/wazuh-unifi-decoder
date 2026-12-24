@@ -18,7 +18,7 @@ For alerts, install the companion rule set **[wazuh-unifi-rules](https://github.
 - **UniFi keys** become snake_case fields with a `unifi_` prefix, for example `UNIFIdeviceName` → `unifi_device_name` and `UNIFIwanIsp` → `unifi_wan_isp`. That includes clients, devices, WAN and failover, WiFi and RF, mesh, admin and settings changes, security events, PoE and power, cellular, and certificates.
 - **Standard Wazuh fields** are filled too, so built-in rules and dashboards work: `srcip`, `dstip`, `srcport`, `dstport`, `system_name`, `user` and `action`.
 
-Every key has its own sibling decoder, so a key missing from one event never stops the others from being decoded.
+Every key has its own sibling decoder, so a key missing from one event does not stop the others from being decoded. A key that is new to the decoder is skipped and changes nothing else.
 
 ### Device syslog (not CEF)
 
@@ -36,9 +36,32 @@ Two quirks, both checked with `wazuh-logtest` on Wazuh 4.14.10:
 - The gateway writes its hostname twice in the syslog header (`<time> GW-Name GW-Name coredns[n]: {…}`). Wazuh's pre-decoder then finds no program name, so `ubiquiti-coredns` has one parent for that form and one for a normal `coredns[n]:` header.
 - Access points and switches put `<mac>,<model-firmware>:` where the program name would be. With a timestamp, Wazuh's stock `symantec-av` decoder (which looks for twelve word characters and a comma) takes these lines before any custom decoder can. A custom child of `symantec-av` would catch them, but it stops `symantec-av` from decoding real Symantec logs, so this repo leaves the decoder alone; rule 100334 in the rules repo labels these lines instead.
 
+## What an address in an alert is worth
+
+UniFi writes names (clients, devices, access points, networks) into its log lines without quotes. Many of these names are chosen by whoever joins the network. The decoder therefore compares the order of the keys in a line with the order UniFi uses for that kind of event, and adds a marker field when it cannot rely on it:
+
+| Line | Fields | Marker |
+|---|---|---|
+| The keys fit | all | none |
+| The keys do not fit | CEF header, plus category, sub-category and risk if they stand directly after it; everything else is empty | `unifi_ambiguous` |
+| No key order is known for this kind of event | addresses, ports, users, risk and `action` are empty, other fields are filled but not checked | `unifi_unlisted` |
+
+The alert itself never depends on this: event name and severity come from the CEF header, which holds no names. A marked event still gives its usual rule, or one of the same level. Quiet events that are marked as ambiguous give rule 100115 (level 3) if you use the companion rules. The complete line is always in `full_log`.
+
+**Do not block addresses automatically because of these alerts.** If you use [active response](https://documentation.wazuh.com/current/user-manual/capabilities/active-response/index.html) with `srcip`:
+
+- An address in an alert is what the log line says, not proof. Plain syslog has no sender check, so anyone who can send to the listener, or write to a log file that Wazuh reads, can produce a complete UniFi event with any address in it.
+- `srcip` is often one of your own clients, for example in connection and firewall events.
+- If UniFi leaves the address of a client out of a connection event, the decoder cannot tell a name that supplies one from the real thing.
+- Limit an active response to single rule IDs, set a `timeout`, and put your gateway, DNS servers, the manager and your own machines in Wazuh's `white_list`.
+
+To keep forged lines out, set `allowed-ips` to the address of your UniFi console only, open port 514 in the firewall only for that address, and keep the listener off networks that guests can reach. The [rules README](https://github.com/evangress/wazuh-unifi-rules#accept-events-only-from-your-unifi-console) shows how to accept UniFi events from one source only.
+
+If ordinary events carry `unifi_ambiguous` or `unifi_unlisted`, for example after a UniFi upgrade, please open an issue with an anonymized line, so that the key order can be added.
+
 ## Installation
 
-Tested on Wazuh 4.14.8 with UniFi Network 10.x. Run on the Wazuh **manager**, as root:
+Tested on Wazuh 4.14.10 with UniFi Network 10.x and 11.x samples. Run on the Wazuh **manager**, as root:
 
 ```sh
 cd /var/ossec/etc
@@ -67,11 +90,12 @@ If you used a version of this decoder from before October 2026, upgrade it: olde
 
 ## Testing
 
-`samples/events.log` holds 41 UniFi events (anonymized live events plus a few marked synthetic), each annotated with the decoder, rule and fields it should produce. `test.py` runs them through `wazuh-logtest` in a Docker lab defined in [`lab/`](lab/README.md), which also loads the rules from [wazuh-unifi-rules](https://github.com/evangress/wazuh-unifi-rules):
+`samples/events.log` holds anonymized live events plus a few marked synthetic, each annotated with the decoder, rule and fields it should produce. `samples/hostile.log` holds generated lines with names that look like log fields. `test.py` runs both through `wazuh-logtest` in a Docker lab defined in [`lab/`](lab/README.md), which also loads the rules from [wazuh-unifi-rules](https://github.com/evangress/wazuh-unifi-rules):
 
 ```sh
 docker compose -f lab/docker-compose.yml up -d
 ./test.py
+./test_names.py     # several minutes: plants every key in every name of every kind of event
 docker compose -f lab/docker-compose.yml down -v
 ```
 
@@ -83,7 +107,7 @@ UniFi's real output differs from its documentation, so new event types and keys 
 
 ## How it works
 
-The decoder uses Wazuh's [sibling decoder](https://documentation.wazuh.com/current/user-manual/ruleset/decoders/sibling-decoders.html) pattern: a parent `ubiquiti` decoder matches UniFi CEF lines, and one child decoder per key extracts its value. Because CEF values have no delimiters and can contain spaces, each key uses the same PCRE2 pattern, which captures up to the next `key=` token or the end of the line.
+The decoder uses Wazuh's [sibling decoder](https://documentation.wazuh.com/current/user-manual/ruleset/decoders/sibling-decoders.html) pattern: a parent `ubiquiti` decoder matches UniFi CEF lines, and one child decoder per key extracts its value. Because CEF values have no delimiters and can contain spaces, each key uses the same PCRE2 pattern, which captures up to the next `key=` token or the end of the line. In front of these stand a few `ubiquiti-ambiguous-*` decoders that take over lines whose keys do not fit the event; the comment at the top of `ubiquiti_decoders.xml` explains how.
 
 ## Credits
 
