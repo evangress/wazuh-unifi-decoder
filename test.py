@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run samples/events.log through wazuh-logtest and check each "# expect:" line.
+"""Run samples/events.log and samples/hostile.log through wazuh-logtest and check each "# expect:" line.
 
 Needs a running Wazuh manager container that loads this repo (and, for rule checks,
 ../wazuh-unifi-rules). See "Lab testing in Docker" in CLAUDE.md.
 
-Usage: ./test.py [--container NAME] [--no-reload] [--verbose] [samples-file]
+Usage: ./test.py [--container NAME] [--no-reload] [--verbose] [samples-file ...]
        ./test.py --scan-archives [--days N] [--container NAME] [--verbose]
 
 --scan-archives reads the manager's archive log (logall_json) instead of running the samples. It
@@ -22,11 +22,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 DECODER_FILE = REPO / "ubiquiti_decoders.xml"
 BASE_RULE = "100010"
+MAX_REGEX = 1023  # characters per regex or prematch; analysisd does not start with more
 CEF_HEADER = re.compile(r"\|Ubiquiti\|([^|]*)\|([^|]*)\|(\d+)\|([^|]*)\|(\d+)\|(.*)$")
 
 
 def decoded_keys():
-    return set(re.findall(r"\\b([A-Za-z0-9]+)=", DECODER_FILE.read_text()))
+    return set(re.findall(r"([A-Za-z][A-Za-z0-9]*)=\(", DECODER_FILE.read_text().replace(r"\s", " ").replace("=([^=", "=(")))
 
 
 def parse_cef(log):
@@ -51,22 +52,43 @@ def load_samples(path):
         else:
             if expect is None:
                 sys.exit(f"{path}:{n}: log line without a preceding '# expect:' line")
-            samples.append({"line": n, "expect_line": comment_line, "log": line, "expect": expect})
+            samples.append({"file": path.name, "line": n, "expect_line": comment_line, "log": line, "expect": expect})
             expect = None
     return samples
 
 
+def load_all(paths):
+    return [s for path in paths for s in load_samples(path)]
+
+
 def undecoded_keys(samples):
-    """Static check: every key=value key in a CEF extension needs a decoder."""
+    """Static check: every key=value key in a CEF extension needs a decoder (not in hostile.log: made-up keys)."""
     known = decoded_keys()
     problems = []
     for s in samples:
         cef = parse_cef(s["log"])
-        if not cef:
+        if not cef or s["file"] == "hostile.log":
             continue
         for key in cef[5]:
             if key not in known:
                 problems.append(f"line {s['line']}: no decoder for key '{key}'")
+    return problems
+
+
+def decoder_problems():
+    """Static check: limits and pairs in the decoder file that wazuh-logtest does not report clearly."""
+    xml = re.sub(r"<!--.*?-->", "", DECODER_FILE.read_text(), flags=re.S)
+    variables = dict(re.findall(r'<var name="(\w+)">(.*?)</var>', xml, re.S))
+    problems, parents = [], []
+    for name, body in re.findall(r'<decoder name="([^"]+)">(.*?)</decoder>', xml, re.S):
+        for tag, regex in re.findall(r"<(prematch|regex)\b[^>]*>(.*?)</", body, re.S):
+            full = re.sub(r"\$(\w+)", lambda m: variables[m[1]], regex)
+            if len(full) > MAX_REGEX:
+                problems.append(f"{name}: {tag} has {len(full)} characters, Wazuh allows {MAX_REGEX}")
+            if tag == "prematch" and "<parent>" not in body and name == "ubiquiti":
+                parents.append(regex[regex.index("Ubiquiti"):])
+    if len(set(parents)) != 1:
+        problems.append("the two ubiquiti parents do not list the same event types")
     return problems
 
 
@@ -90,7 +112,7 @@ def read_archives(container, days):
 def scan_archives(args):
     known = decoded_keys()
     sampled = set()
-    for s in load_samples(args.samples):
+    for s in load_all(args.samples):
         if cef := parse_cef(s["log"]):
             sampled.add(cef[3])
 
@@ -161,7 +183,7 @@ def run_logtest(container, logs):
     )
     results = []
     for block in proc.stdout.split("**Phase 1:")[1:]:
-        res = {"decoder": None, "fields": {}, "rule": None, "level": None}
+        res = {"decoder": None, "fields": {}, "rule": None, "level": None, "description": ""}
         phase2 = block.split("**Phase 2:", 1)[-1].split("**Phase 3:", 1)
         for m in re.finditer(r"^\t([^:\n]+): '(.*)'$", phase2[0], re.M):
             res["fields"][m.group(1)] = m.group(2)
@@ -171,6 +193,8 @@ def run_logtest(container, logs):
                 res["rule"] = m.group(1)
             if m := re.search(r"^\tlevel: '(\d+)'", phase2[1], re.M):
                 res["level"] = m.group(1)
+            if m := re.search(r"^\tdescription: '(.*)'$", phase2[1], re.M):
+                res["description"] = m.group(1)
         results.append(res)
     return results
 
@@ -192,12 +216,16 @@ def check(sample, res):
     for field in filter(None, exp.get("fields", "").split(",")):
         if not res["fields"].get(field):
             errors.append(f"field '{field}' missing or empty")
+    for field in filter(None, exp.get("absent", "").split(",")):
+        if res["fields"].get(field):
+            errors.append(f"field '{field}' must be empty, got {res['fields'][field]!r}")
     return errors
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("samples", nargs="?", default=REPO / "samples" / "events.log", type=Path)
+    ap.add_argument("samples", nargs="*", type=Path,
+                    default=[REPO / "samples" / "events.log", REPO / "samples" / "hostile.log"])
     ap.add_argument("--container", default="wazuh-lab")
     ap.add_argument("--no-reload", action="store_true", help="skip restarting Wazuh before testing")
     ap.add_argument("--verbose", "-v", action="store_true",
@@ -212,8 +240,8 @@ def main():
             ap.error("--days must be 1 or more")
         return scan_archives(args)
 
-    samples = load_samples(args.samples)
-    failures = undecoded_keys(samples)
+    samples = load_all(args.samples)
+    failures = undecoded_keys(samples) + decoder_problems()
 
     if not args.no_reload:
         def ossec_log():
@@ -235,10 +263,12 @@ def main():
 
     for s, res in zip(samples, results):
         errors = check(s, res)
+        if s["file"] == "events.log":
+            errors += [f"ordinary event has the marker {m}" for m in ("unifi_ambiguous", "unifi_unlisted") if m in res["fields"]]
         summary = f"line {s['line']:>3}  {res['decoder'] or '-':<10} rule {res['rule'] or '-':<6} level {res['level'] or '-':<2}"
         if errors:
-            failures.extend(f"line {s['line']}: {e}" for e in errors)
-            print(f"FAIL {summary}  " + "; ".join(errors))
+            failures.extend(f"{s['file']} line {s['line']}: {e}" for e in errors)
+            print(f"FAIL {s['file']} {summary}  " + "; ".join(errors))
         elif args.verbose:
             print(f"ok   {summary}")
 

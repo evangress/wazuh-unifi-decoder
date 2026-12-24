@@ -196,6 +196,7 @@ grep -E 'analysisd.*(ERROR|CRITICAL|WARNING)' /var/ossec/logs/ossec.log | tail</
       <tr><td>100113</td><td>DNS: 30 content-filter blocks for one client in 10 minutes</td><td class="lvl">8</td></tr>
       <tr><td>100336</td><td>Wi-Fi: repeated wrong-password attempts, 2 failed attempts in 2 minutes (access-point syslog)</td><td class="lvl">8</td></tr>
       <tr><td>100204</td><td>Firewall policy created, modified or removed</td><td class="lvl">7</td></tr>
+      <tr><td>100208</td><td>Configuration change that may concern the firewall, in an event with a name that looks like log fields</td><td class="lvl">7</td></tr>
       <tr><td>100104</td><td>Other security events</td><td class="lvl">7</td></tr>
       <tr><td>100312</td><td>Temporary internet disconnection</td><td class="lvl">7</td></tr>
       <tr><td>100200</td><td>Admin accessed UniFi Network</td><td class="lvl">5</td></tr>
@@ -210,11 +211,13 @@ grep -E 'analysisd.*(ERROR|CRITICAL|WARNING)' /var/ossec/logs/ossec.log | tail</
       <tr><td>100335</td><td>Wi-Fi: wrong password from a client (access-point syslog; UniFi sends no CEF event)</td><td class="lvl">5</td></tr>
       <tr><td>100390–100392</td><td>Fallback by CEF severity (9–10, 7–8, 4–6)</td><td class="lvl">12 / 10 / 5</td></tr>
       <tr><td>100206</td><td>VPN or Teleport client disconnected</td><td class="lvl">3</td></tr>
+      <tr><td>100115</td><td>Otherwise quiet event with a name that looks like log fields</td><td class="lvl">3</td></tr>
       <tr><td>100112</td><td>DNS: content-filter block</td><td class="lvl">3</td></tr>
       <tr><td>100010</td><td>Any other UniFi event, including client connect, disconnect and roam</td><td class="lvl">2</td></tr>
       <tr><td>100110 / 100111</td><td>DNS: any filtering event / ad domain blocked (device syslog)</td><td class="lvl">2</td></tr>
+      <tr><td>100116</td><td>Connection blocked because of an address's reputation (gateway syslog)</td><td class="lvl">2</td></tr>
       <tr><td>100331</td><td>DHCP lease granted (device syslog)</td><td class="lvl">2</td></tr>
-      <tr><td>100330, 100332–100334</td><td>Other DHCP messages, gateway and device debug syslog (decoded, never alerted)</td><td class="lvl">0</td></tr>
+      <tr><td>100330, 100332–100334, 100337, 100338</td><td>Other DHCP messages, gateway and device debug syslog (decoded, never alerted)</td><td class="lvl">0</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -231,16 +234,20 @@ grep -E 'analysisd.*(ERROR|CRITICAL|WARNING)' /var/ossec/logs/ossec.log | tail</
       <tr><td><code>dstip</code>, <code>dstport</code>, <code>unifi_connected_to_device_name</code></td><td>The AP or switch a client is attached to</td></tr>
       <tr><td><code>unifi_admin</code>, <code>unifi_settings_section</code>, <code>unifi_settings_changes</code></td><td>Admin audit trail</td></tr>
       <tr><td><code>srcip</code>, <code>unifi_src_client_alias</code>, <code>dstip</code>, <code>dstport</code>, <code>protocol</code>, <code>unifi_firewall_policy</code>, <code>unifi_src_zone</code>, <code>unifi_dst_zone</code>, <code>unifi_dst_domain</code></td><td>Firewall events (UniFi Network 11.x)</td></tr>
-      <tr><td><code>unifi_ips_signature</code>, <code>unifi_ips_signature_id</code>, <code>unifi_risk</code>, <code>unifi_bytes_sent</code>, <code>unifi_bytes_received</code></td><td>IPS detections (UniFi Network 11.x)</td></tr>
+      <tr><td><code>unifi_ips_signature</code>, <code>unifi_ips_signature_id</code>, <code>unifi_risk</code>, <code>unifi_src_region</code>, <code>unifi_bytes_sent</code>, <code>unifi_bytes_received</code></td><td>IPS detections (UniFi Network 11.x)</td></tr>
       <tr><td><code>unifi_vpn_name</code>, <code>unifi_vpn_type</code>, <code>unifi_vpn_subnet</code>, <code>unifi_duration</code></td><td>VPN and Teleport sessions</td></tr>
       <tr><td><code>unifi_wan_id</code>, <code>unifi_wan_isp</code>, <code>unifi_wan_latency</code></td><td>WAN health</td></tr>
       <tr><td><code>unifi_wifi_name</code>, <code>unifi_wifi_rssi</code>, <code>unifi_bssid</code></td><td>Wireless details</td></tr>
       <tr><td><code>unifi_device_name</code>, <code>unifi_device_model</code>, <code>unifi_device_version</code></td><td>UniFi hardware</td></tr>
       <tr><td><code>action</code></td><td>The human-readable <code>msg</code></td></tr>
+      <tr><td><code>unifi_ambiguous</code></td><td>Marker (event name): the keys do not fit this kind of event, for example because a name looks like log fields. Names and addresses are left empty</td></tr>
+      <tr><td><code>unifi_unlisted</code></td><td>Marker (event name): the decoder knows no key order for this kind of event. Addresses, ports, users and risk are left empty</td></tr>
       <tr><td><code>unifi_dns_type</code>, <code>unifi_dns_category</code>, <code>unifi_dns_domain</code></td><td>Gateway DNS filtering (<code>ubiquiti-coredns</code>, device syslog)</td></tr>
+      <tr><td><code>unifi_reputation_result</code></td><td>Blocks by IP reputation (<code>ubiquiti-reputation</code>, gateway syslog)</td></tr>
       <tr><td><code>unifi_dhcp_message</code>, <code>unifi_client_hostname</code></td><td>Gateway DHCP (<code>ubiquiti-dhcp</code>, device syslog)</td></tr>
     </tbody>
   </table></div>
+  <p><strong>Do not block <code>srcip</code> automatically because of these alerts.</strong> UniFi log lines contain names that clients choose, and plain syslog has no sender check. See <a href="https://github.com/evangress/wazuh-unifi-decoder#what-an-address-in-an-alert-is-worth">what an address in an alert is worth</a>.</p>
   <p>The full list is in <a href="https://github.com/evangress/wazuh-unifi-decoder/blob/main/ubiquiti_decoders.xml">ubiquiti_decoders.xml</a>.</p>
 </section>
 

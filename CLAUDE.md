@@ -13,6 +13,7 @@ A single Wazuh decoder file, `ubiquiti_decoders.xml`, that parses UniFi CEF sysl
 ./test.py -v           # also list passing samples
 ./test.py --no-reload  # skip the ~10 s restart when nothing changed
 ./test.py --scan-archives [--days N] [-v]  # report gaps in live traffic instead of running samples
+./test_names.py        # plant every key in every name of every kind of event (several minutes)
 ```
 
 `--scan-archives` reads the lab manager's dated archive files (`logall_json`, last 7 days by default) and lists the UniFi versions seen, CEF keys with no decoder (`-v` prints an example line for each), event types with no sample, and event types that only reach base rule 100010. It exits 1 when there are undecoded keys or unsampled event types. Run it after every UniFi upgrade. The example lines contain real hostnames, MACs and IPs, so anonymize them before they go into `samples/events.log`.
@@ -29,17 +30,24 @@ Note: `.gitignore` contains `*/`, which ignores **every subdirectory**. If you a
 
 The file uses Wazuh's [sibling decoder](https://documentation.wazuh.com/current/user-manual/ruleset/decoders/sibling-decoders.html) pattern:
 
-- One parent `<decoder name="ubiquiti">` matches on `<prematch>Ubiquiti</prematch>`.
+- Two parents named `ubiquiti` match the CEF header (why two: see the pitfalls below). They also tell known event types from unlisted ones.
+- The `ubiquiti-ambiguous-*` children come first. Each matches lines whose keys do **not** fit the event, decodes header, category and the marker `unifi_ambiguous`, and ends the decoding.
 - Every other decoder is also named `ubiquiti`, has `<parent>ubiquiti</parent>`, and extracts exactly **one** key. Because siblings are independent, a key that is missing from a message doesn't stop the other keys from being decoded.
 - The first child parses the CEF header (`CEF:ver|Ubiquiti|UniFi …|version|event id|name|severity`) into `cef.tag`, `cef.version`, `vendor`, `product`, `device.version`, `event.id`, `event.name`, and `event.severity`.
 
-The CEF extension values have no delimiters and can contain spaces, so every key decoder uses the same PCRE2 shape:
+The CEF extension values have no delimiters, can contain spaces, and some are names chosen by clients or devices. Every key decoder uses one of two PCRE2 shapes. Fields that no rule or active response relies on:
 
 ```xml
-<regex type="pcre2">KEYNAME=([^\s].*?)\s*(?=[A-Za-z0-9_.:-]+=|$)</regex>
+<regex type="pcre2"> KEYNAME=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 ```
 
-This means "capture lazily until the next `key=` token or the end of the line." Copy this pattern for any new key.
+Fields that do (standard Wazuh fields, addresses and MACs of clients, admin, risk, anything a rule tests) are filled only for event types whose key order is known:
+
+```xml
+<regex type="pcre2" offset="after_parent">^\|(?:.*?[\s|])?KEYNAME=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+```
+
+Both capture up to the next `key=` token or the end of the line. Copy one of them for a new key. If it is the second kind, also add the key to group `k` in `UNIFI_CHECK` and to the events that carry it. The comment at the top of the XML file explains the mechanism and how to add an event type. Take key orders only from real lines, and run `./test_names.py` after every change there.
 
 ### Conventions
 
@@ -58,13 +66,18 @@ This means "capture lazily until the next `key=` token or the end of the line." 
 ### Wazuh pitfalls (verified with wazuh-logtest on 4.14.8)
 
 - **There are two parent decoders, and both are needed.** UniFi syslog arrives as `Oct 10 16:00:00 UDM-Pro CEF:0|Ubiquiti|…`. Wazuh's pre-decoder treats `CEF` as the program name and strips `CEF:` from the message. When a log has a program name, Wazuh only tries decoders that declare `<program_name>`; when it has none, it only tries decoders that don't. The first parent therefore uses `<program_name type="pcre2">.*</program_name>` with a prematch that doesn't require `CEF:`. The second parent has no `<program_name>` and covers bare `CEF:0|…` lines. Both are named `ubiquiti`, so every sibling decoder attaches to both. Keep the header regex free of the `CEF:` prefix.
-- **Never put `<!` inside a regex,** for example a negative lookbehind `(?<!…)`. Wazuh's XML parser reads it as the start of a comment, and analysisd refuses to start. Use `\b` instead.
+- **A decoder regex may have at most 1023 characters,** counted after `$UNIFI_CHECK` is filled in. analysisd does not start with a longer one. `test.py` checks this.
+- **`$` is a variable sign** in a file that defines `<var>`. Use it only as the last character of a regex, or write `\z`. The space that ends a variable name stays in the text.
+- **Children with one name are one chain:** only its first member may have a `<prematch>`, and the first chain whose prematch fits is the only one that runs. Another chain needs another decoder name; Wazuh still reports the parent's name.
+- **If PCRE2 reaches its match limit, Wazuh treats that as "no match".** In a parent that loses the event, in `ubiquiti-ambiguous-*` it lets the line pass. Keep repeats possessive.
+- **No `(?<=...)` or `(?<!...)` in a regex:** Wazuh's XML reader takes the `<` as a new element and does not load the file.
+- **Never put `<!` inside a regex,** for example a negative lookbehind `(?<!…)`. Wazuh's XML parser reads it as the start of a comment, and analysisd refuses to start. Use another construct instead.
 
 - **Live UniFi output differs from the docs.** UniFi Network 10.x uses categories such as `Audit` and `Client Devices`, not only the documented `Monitoring`/`System`. It also sends keys that the documented list leaves out (`UNIFIsettings*`, `UNIFIutcTime`, `UNIFIwifi*`, `UNIFInetwork*`, `UNIFIusage*`, `UNIFIduration`). Treat real logs as the source of truth.
 
 ## Device syslog decoders (not CEF)
 
-`ubiquiti-coredns`, `ubiquiti-dhcp`, `ubiquiti-syslog` and `ubiquiti-device` (end of the file) decode the plain syslog UniFi devices send. They have their own decoder names so they never join the `ubiquiti` CEF sibling chain (a prematch-less sibling there would take over). Verified with wazuh-logtest on 4.14.10: the gateway's doubled hostname header leaves `coredns` lines without a program name, and access-point lines (`<mac>,<model-firmware>: …`) are taken by the stock `symantec-av` decoder; adding a custom child to `symantec-av` breaks its own regex for real Symantec logs, so don't. Samples are in `samples/events.log` under "device syslog".
+`ubiquiti-coredns`, `ubiquiti-dhcp`, `ubiquiti-reputation`, `ubiquiti-syslog` and `ubiquiti-device` (end of the file) decode the plain syslog UniFi devices send. They have their own decoder names so they never join the `ubiquiti` CEF sibling chain (a prematch-less sibling there would take over). Verified with wazuh-logtest on 4.14.10: the gateway's doubled hostname header leaves `coredns` lines without a program name, and access-point lines (`<mac>,<model-firmware>: …`) are taken by the stock `symantec-av` decoder; adding a custom child to `symantec-av` breaks its own regex for real Symantec logs, so don't. Samples are in `samples/events.log` under "device syslog".
 
 ## Companion rules repo
 
