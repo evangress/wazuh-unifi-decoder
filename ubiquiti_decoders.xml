@@ -1130,6 +1130,12 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
+	<regex type="pcre2">\bUNIFIsrcRegion=(\S.*?)(?=\s+[A-Za-z][A-Za-z0-9_]*=|\s*$)</regex>
+	<order>unifi_src_region</order>
+</decoder>
+
+<decoder name="ubiquiti">
+	<parent>ubiquiti</parent>
 	<regex type="pcre2">\bUNIFIsrcZone=(\S.*?)(?=\s+[A-Za-z][A-Za-z0-9_]*=|\s*$)</regex>
 	<order>unifi_src_zone</order>
 </decoder>
