@@ -68,10 +68,11 @@
 
 <!-- program_name is required: the syslog pre-decoder takes "CEF" (from "CEF:0|...") as the program name,
      and Wazuh only tries decoders that declare <program_name> for such logs.
-     Only a second syslog header, as a relay may add it, can stand in front of the CEF header. -->
+     Only a second syslog header, as a relay may add it, can stand in front of the CEF header. If that has
+     an ISO time, Wazuh takes the date and hour as the program name, and the text starts with the minutes. -->
 <decoder name="ubiquiti">
 	<program_name type="pcre2">.*</program_name>
-	<prematch type="pcre2">^(?:(?:[A-Z][a-z]{2} [ \d]\d [\d:]{8}|\d{4}-\d\d-\d\dT\S+) \S+ (?:\S+: )?)?(?:CEF: ?)?\d+\|Ubiquiti\|(?:(?:[^|]*\|){3}(?=(?:(?:New )?Wi(?:Fi|red) Client (?:Connected|Disconnected|Roamed)|Honeypot Triggered|Threat Detected[^|]*|Blocked by Firewall|WiFi Impersonation Detected|(?:Admin|Network) Accessed[^|]*|Config (?:Created|Modified|Removed)|(?:VPN|Teleport) Client (?:Connected|Disconnected)|Internet (?:Down|Restored)|(?:Multiple|Temporary) Internet Disconnections?|High Latency Detected|Packet Loss Detected|Device (?:Offline|Reconnected|Ready for Adoption|Adopted|Updated)|Multiple Devices (?:Offline|Reconnected)|AP (?:Meshed|Stopped Mesh)|Network Updated)\||[^|]*\|\d+\|(?:UNIFIcategory=[^=]*\s)?(?:UNIFIsubCategory=[^=]*\s)?(?:UNIFIrisk=[^=]*\s)?(?:src=[^=]*\s)?msg=[^=]*\z)[^|]*\|\d+|(?:[^|]*\|){3}|)</prematch>
+	<prematch type="pcre2">^(?:(?:[A-Z][a-z]{2} [ \d]\d [\d:]{8}|(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d\S*) \S+ (?:\S+: )?)?(?:CEF: ?)?\d+\|Ubiquiti\|(?:(?:[^|]*\|){3}(?=(?:(?:New )?Wi(?:Fi|red) Client (?:Connected|Disconnected|Roamed)|Honeypot Triggered|Threat Detected[^|]*|Blocked by Firewall|WiFi Impersonation Detected|(?:Admin|Network) Accessed[^|]*|Config (?:Created|Modified|Removed)|(?:VPN|Teleport) Client (?:Connected|Disconnected)|Internet (?:Down|Restored)|(?:Multiple|Temporary) Internet Disconnections?|High Latency Detected|Packet Loss Detected|Device (?:Offline|Reconnected|Ready for Adoption|Adopted|Updated)|Multiple Devices (?:Offline|Reconnected)|AP (?:Meshed|Stopped Mesh)|Network Updated)\||[^|]*\|\d+\|(?:UNIFIcategory=[^=]*\s)?(?:UNIFIsubCategory=[^=]*\s)?(?:UNIFIrisk=[^=]*\s)?(?:src=[^=]*\s)?msg=[^=]*\z)[^|]*\|\d+|(?:[^|]*\|){3}|)</prematch>
 </decoder>
 
 <!-- Second parent for logs with no program name at all (e.g. a bare "CEF:0|..." line):

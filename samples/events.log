@@ -156,6 +156,14 @@ Oct 10 15:54:42 USW-Pro-8 020000000009,USW-Pro-8-PoE-7.6.5+17224: syswrapper[524
 # expect: decoder=sshd
 Oct 10 16:00:00 myhost sshd[1]: Accepted password for root from 198.51.100.8 port 22 ssh2
 
+# --- synthetic: header forms, a relay that puts its own header in front ---
+# expect: decoder=ubiquiti rule=100301 level=10 fields=unifi_device_name,unifi_device_ip
+Oct 10 16:00:01 relay unifi: CEF:0|Ubiquiti|UniFi Network|10.6.106|512|Device Offline|8|UNIFIcategory=UniFi Devices UNIFIdeviceName=Lobby AP UNIFIdeviceModel=U6-Pro UNIFIdeviceIp=192.0.2.20 msg=Lobby AP went offline.
+# expect: decoder=ubiquiti rule=100301 level=10 fields=unifi_device_name,unifi_device_ip
+Oct 10 16:00:01 relay unifi: Oct 10 16:00:00 unifi CEF:0|Ubiquiti|UniFi Network|10.6.106|512|Device Offline|8|UNIFIcategory=UniFi Devices UNIFIdeviceName=Lobby AP UNIFIdeviceModel=U6-Pro UNIFIdeviceIp=192.0.2.20 msg=Lobby AP went offline.
+# expect: decoder=ubiquiti rule=100301 level=10 fields=unifi_device_name,unifi_device_ip
+Oct 10 16:00:01 relay 2026-10-10T16:00:00.000Z unifi CEF:0|Ubiquiti|UniFi Network|10.6.106|512|Device Offline|8|UNIFIcategory=UniFi Devices UNIFIdeviceName=Lobby AP UNIFIdeviceModel=U6-Pro UNIFIdeviceIp=192.0.2.20 msg=Lobby AP went offline.
+
 # --- synthetic: device syslog (not CEF), shapes taken from live UniFi Network 10.x / UniFi OS output, values anonymized ---
 # Gateway DNS filtering: the gateway repeats its hostname in the syslog header.
 # expect: decoder=ubiquiti-coredns rule=100111 level=2 fields=unifi_dns_type,unifi_dns_category,unifi_dns_domain,unifi_client_ip,unifi_client_mac,srcip,srcport,dstip,dstport,protocol,unifi_dns_time,unifi_dns_unix_ms
