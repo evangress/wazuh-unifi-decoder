@@ -226,7 +226,7 @@ def check(schema_path=None):
     pairs = logtest.all_samples()
     hit = set()
     for label, line, entry in pairs:
-        event = simulator.decode(line)
+        event = simulator.decode(line, entry.get("location") or logtest.LOCATION)
         matched = simulator.detect(event) if event else []
         hit |= set(matched)
         for problem in logtest.compare(entry, event, matched):

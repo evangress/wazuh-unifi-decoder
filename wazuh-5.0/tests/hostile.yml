@@ -301,6 +301,75 @@
 - line: 'Oct 10 16:00:00 labhost sshd[1]: Invalid user 0123456789ab,U6-Pro-1: hostapd[5]: wifi0ap0: AP-STA-POSSIBLE-PSK-MISMATCH 02:00:5e:00:00:99'
   decoder: null
   rule: null
+# A UniFi event in the log of another program
+- line: '2026-10-10T16:00:00Z auth CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  location: '/var/log/app/app.log'
+  decoder: null
+  rule: null
+# The same without a header
+- line: 'CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  location: '/var/log/app/app.log'
+  decoder: null
+  rule: null
+# A UniFi file name in another directory
+- line: 'Oct 10 16:00:00 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  location: '/tmp/var/log/unifi/unifi.log'
+  decoder: null
+  rule: null
+# A log level where the host belongs
+- line: '2026-10-10T16:00:00Z WARN CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: null
+  rule: null
+# The same in small letters, with the usual time
+- line: 'Oct 10 16:00:00 info CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: null
+  rule: null
+# A log level and a module
+- line: '2026-10-10T16:00:00.123+02:00 INFO auth CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: null
+  rule: null
+# Another word after the host
+- line: 'Oct 10 16:00:00 labhost auth CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: null
+  rule: null
+# No real time after the date
+- line: '2026-10-10Tuser labhost CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: null
+  rule: null
+# DNS: a second name that is not the host. The entry decoder takes it, nothing more
+- line: 'Oct 10 16:00:00 GW-Name auth coredns[5]: {"timestamp":"2026-10-10T16:00:00Z","type":"adBlock","domain":"example.com","src_ip":"192.0.2.66"}'
+  decoder: unifi
+  rule: null
+  absent: [source.ip, dns.question.name]
+# DNS in the log of another program
+- line: 'Oct 10 16:00:00 labhost coredns[5]: {"timestamp":"2026-10-10T16:00:00Z","type":"adBlock","domain":"example.com","src_ip":"192.0.2.66"}'
+  location: '/var/log/app/app.log'
+  decoder: null
+  rule: null
+# DHCP: a second word
+- line: 'Oct 10 16:00:00 labhost auth dnsmasq-dhcp[5]: DHCPACK(br0) 192.0.2.66 02:00:5e:00:00:99 fake'
+  decoder: null
+  rule: null
+# Wi-Fi: a second word
+- line: 'Oct 10 16:00:00 labhost auth 0123456789ab,U6-Pro-1: hostapd[5]: wifi0ap0: AP-STA-POSSIBLE-PSK-MISMATCH 02:00:5e:00:00:99'
+  decoder: null
+  rule: null
+# Good: ISO time with fraction and offset
+- line: '2026-10-10T16:00:00.123456+02:00 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: unifi-cef
+  rule: honeypot-triggered
+# Good: ISO time in UTC
+- line: '2026-10-10T16:00:00Z UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: unifi-cef
+  rule: honeypot-triggered
+# Good: priority in front
+- line: '<13>Oct 10 16:00:00 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: unifi-cef
+  rule: honeypot-triggered
+# Good: a host whose name begins like a log level
+- line: 'Oct 10 16:00:00 info-gw CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
+  decoder: unifi-cef
+  rule: honeypot-triggered
 # KNOWN GAP, see README: a connection event that really lacks the address. The planted one
 # stands where the real one would, so nothing in the line tells them apart
 - line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x UNIFIclientIp=192.0.2.1 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'

@@ -1,7 +1,5 @@
-# Entry point of the integration. It accepts only lines that look like UniFi
-# output, whatever is in front of them (syslog header, journald header, nothing).
-# What identifies a line must stand before the first | { or (, so that a name inside a message
-# cannot pass for the start of another kind of line. Everything else is refused here, so other logs never become UniFi events.
+# Entry point of the integration. It accepts only lines of the UniFi log file that look like UniFi output.
+# Everything else is refused here, so other logs never become UniFi events.
 name: decoder/unifi/0
 enabled: true
 metadata:
@@ -10,13 +8,26 @@ metadata:
   author: evangress
   references:
     - https://github.com/evangress/wazuh-unifi-decoder
-# Only a syslog header may stand in front of the message. Otherwise a failed SSH login with the user
-# name "CEF:0|Ubiquiti|...", from any machine with an agent, would count as a UniFi event.
+definitions:
+  # SETTING: the files that hold the UniFi log, as written in <location> in the agent's ossec.conf.
+  # Lines from any other source are refused, because text in other logs is often chosen by strangers:
+  # a failed SSH login with the user name "CEF:0|Ubiquiti|..." must not count as a UniFi event.
+  # The agent sends the file name beside the line, so nothing inside a line can change it.
+  log_files: [/var/log/unifi/unifi.log]
+# Only a syslog header may stand in front of the message: time, host and, for DNS, the host again.
 check:
-  - event.original: regex_match('^(?:<\\d{1,3}>)?(?:(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\S+)\\s+[\\w.-]+\\s+(?:[\\w.-]+\\s+)?(?:unifi:\\s+)?)?(?:(?:CEF(?:\\[\\d+\\])?:\\s?)?\\d+\\|Ubiquiti\\||coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH)')
+  - wazuh.protocol.location: one_of($log_files)
+  - event.original: regex_match('^(?:<\\d{1,3}>)?(?:(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2}))\\s+[\\w.-]+\\s+)?(?:(?:unifi:\\s+)?(?:CEF(?:\\[\\d+\\])?:\\s?)?\\d+\\|Ubiquiti\\||(?:[\\w.-]+\\s+)?coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH)')
+  # A log level where the host belongs: a line of some program, not a syslog header.
+  - event.original: regex_not_match('^(?:<\\d{1,3}>)?(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2}))\\s+(?i:trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|emerg|fatal|panic)\\s')
 normalize:
   - map:
       - event.kind: event
       - event.module: unifi
       - observer.vendor: Ubiquiti
-      - observer.hostname: regex_extract($event.original, '^(?:<\\d+>)?(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\S+)\\s+([^\\s:]+)\\s')
+      - observer.hostname: regex_extract($event.original, '^(?:<\\d{1,3}>)?(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2}))\\s+([\\w.-]+)\\s')
+      # For unifi-dns: the name in front of "coredns" must be the host.
+      - _first_name: none
+      - _first_name: $observer.hostname
+      - _second_name: $_first_name
+      - _second_name: regex_extract($event.original, '^(?:<\\d{1,3}>)?(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2}))\\s+[\\w.-]+\\s+([\\w.-]+)\\s+coredns')

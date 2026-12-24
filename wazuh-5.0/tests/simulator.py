@@ -131,7 +131,9 @@ class Simulator:
         value = get(event, field)
         helper = parse_helper(condition) if isinstance(condition, str) else None
         if helper is None:
-            return value == condition
+            if isinstance(condition, str) and condition.startswith("$"):
+                condition = self.resolve(event, definitions, ("reference", condition[1:]))
+            return value is not MISSING and value == condition
         name, args = helper
         if name == "exists":
             return value is not MISSING
@@ -213,9 +215,9 @@ class Simulator:
                 except ValueError:
                     raise Failed
 
-    def decode(self, line):
+    def decode(self, line, location="/var/log/unifi/unifi.log"):
         """Return the decoded event, or None if the root decoder does not accept the line."""
-        event = {"event": {"original": line}}
+        event = {"event": {"original": line}, "wazuh": {"protocol": {"location": location}}}
         parent, matched = None, []
         while True:
             for decoder in self.decoders:
@@ -239,7 +241,7 @@ class Simulator:
         if not matched:
             return None
         event = {key: value for key, value in event.items() if not key.startswith("_")}
-        event["wazuh"] = {"integration": {"name": self.integration["metadata"]["title"],
+        event["wazuh"] = {"protocol": {"location": location}, "integration": {"name": self.integration["metadata"]["title"],
                                           "category": self.integration["category"], "decoders": matched}}
         return event
 

@@ -139,7 +139,7 @@ class Fake:
             return 400, {"message": "unknown integration"}
         simulator = Simulator(space["integrations"][body["integration"]], list(space["decoders"].values()),
                               space["rules"])
-        event = simulator.decode(body["event"])
+        event = simulator.decode(body["event"], body["location"])
         matches = [{"rule": {"id": "other-id", "title": simulator.title(space["rules"][i], event)}}
                    for i in (simulator.detect(event) if event else [])]
         return 200, {"status": 200, "message": {

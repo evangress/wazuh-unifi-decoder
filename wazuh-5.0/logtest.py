@@ -25,6 +25,10 @@ def read_samples(path=SAMPLES):
                 if line.strip() and not line.startswith("#")]
 
 
+# The file that the decoders accept, see integration/decoders/unifi.yml.
+LOCATION = "/var/log/unifi/unifi.log"
+
+
 def pair(samples, expectations):
     """Give every sample its expectation. Both sides must be complete, or this raises Error."""
     problems, pairs, used = [], [], [0] * len(expectations)
@@ -104,7 +108,7 @@ def run(client, space, verbose=False, say=print):
     samples = all_samples()
     for label, line, entry in samples:
         answer = client.call("POST", API + "/logtest", {
-            "integration": stored["id"], "space": space, "queue": 1, "location": "/var/log/unifi/unifi.log",
+            "integration": stored["id"], "space": space, "queue": 1, "location": entry.get("location") or LOCATION,
             "event": line, "trace_level": "NONE"})["message"]
         if not isinstance(answer, dict):
             raise Error(f"/logtest answered: {answer}")

@@ -97,7 +97,8 @@ input(type="imudp" port="514" ruleset="unifi")
 
 Leave out the `module` line if your rsyslog already loads `imudp`. Check with `rsyslogd -N1` and restart rsyslog.
 rsyslog writes a tab inside a message as `#011`. None of the decoders depends on a tab.
-Allow UDP port 514 in the firewall only from your UniFi devices, and set up logrotate for the file.
+Allow UDP port 514 in the firewall only from the addresses of your UniFi devices (see "What stays open"), and set up
+logrotate for the file.
 
 **2. Agent.** Add this to the agent's `ossec.conf` and restart the agent:
 
@@ -111,14 +112,28 @@ Allow UDP port 514 in the firewall only from your UniFi devices, and set up logr
 **3. UniFi.** Point the syslog (SIEM) setting at the rsyslog machine, as described in the
 [main README](../README.md).
 
-Going through journald instead of a file should work too, but then the host name in each line is that of the
-rsyslog machine. The decoders accept `CEF:0|`, `CEF: 0|`, `CEF[123]: 0|` and lines without a syslog header.
+### Where the lines may come from
 
-Only a syslog header may stand in front of the message: time, host, and at most one more name. The Custom space sees
-the logs of all your agents, and text in them is often chosen by strangers. Without this limit, a failed SSH login with
-the user name `CEF:0|Ubiquiti|...` on any machine would count as a UniFi event. A host name with characters other than
-letters, digits, `_`, `.` and `-` is not accepted. Anyone who can write whole lines into a collected log can still fake
-events.
+The decoders accept lines only from `/var/log/unifi/unifi.log`. The Custom space sees the logs of all your agents, and
+text in them is often chosen by strangers: a failed SSH login with the user name `CEF:0|Ubiquiti|...` must not count as
+a UniFi event. The agent sends the file name beside the line (`wazuh.protocol.location`), so nothing inside a line can
+change it.
+
+**If you collect the log another way, change the setting, or no UniFi event is stored and nothing tells you so.** It is
+`log_files` in `integration/decoders/unifi.yml`, a list. Write each source as it appears in `wazuh.protocol.location`,
+which for a file is its full path. Then run `load.py` again. For journald, look the value up first; we have not tried it. It would
+also let every program that writes to the journal pass this check.
+
+The line itself must look right too. In front of the message only a syslog header may stand: a priority, a time
+(`Oct 10 16:00:00` or a full ISO time) and the host name, or nothing. The gateway's DNS lines repeat the host name. A
+host name may have letters, digits, `_`, `.` and `-`, and must not be a log level such as `WARN`.
+The decoders accept `CEF:0|`, `CEF: 0|` and `CEF[123]: 0|`.
+
+### What stays open
+
+**Whoever can send syslog to the rsyslog machine can forge whole UniFi events.** Plain syslog over UDP has no check of the
+sender, and a sender address can be faked. Limit the port to the addresses of your UniFi devices in the firewall, and
+keep it off networks that guests can reach. The same holds for anyone who can write to the log file or who controls the agent.
 
 ## Differences from 4.14
 
