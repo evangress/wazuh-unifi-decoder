@@ -114,6 +114,12 @@ Allow UDP port 514 in the firewall only from your UniFi devices, and set up logr
 Going through journald instead of a file should work too, but then the host name in each line is that of the
 rsyslog machine. The decoders accept `CEF:0|`, `CEF: 0|`, `CEF[123]: 0|` and lines without a syslog header.
 
+Only a syslog header may stand in front of the message: time, host, and at most one more name. The Custom space sees
+the logs of all your agents, and text in them is often chosen by strangers. Without this limit, a failed SSH login with
+the user name `CEF:0|Ubiquiti|...` on any machine would count as a UniFi event. A host name with characters other than
+letters, digits, `_`, `.` and `-` is not accepted. Anyone who can write whole lines into a collected log can still fake
+events.
+
 ## Differences from 4.14
 
 - **Fields have other names.** `unifi_wan_id` is now `log.syslog.structured_data.unifi_wan_id`, and many values

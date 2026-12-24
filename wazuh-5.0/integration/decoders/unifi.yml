@@ -10,8 +10,10 @@ metadata:
   author: evangress
   references:
     - https://github.com/evangress/wazuh-unifi-decoder
+# Only a syslog header may stand in front of the message. Otherwise a failed SSH login with the user
+# name "CEF:0|Ubiquiti|...", from any machine with an agent, would count as a UniFi event.
 check:
-  - event.original: regex_match('^(?:[^|{(]*[\\s:])?(?:\\d+\\|Ubiquiti\\||coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH)')
+  - event.original: regex_match('^(?:<\\d{1,3}>)?(?:(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\S+)\\s+[\\w.-]+\\s+(?:[\\w.-]+\\s+)?(?:unifi:\\s+)?)?(?:(?:CEF(?:\\[\\d+\\])?:\\s?)?\\d+\\|Ubiquiti\\||coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH)')
 normalize:
   - map:
       - event.kind: event
