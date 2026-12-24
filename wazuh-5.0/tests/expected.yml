@@ -1,0 +1,522 @@
+# What Wazuh 5.0 should make of each line in samples/events.log. Read by logtest.py and by
+# offline_check.py. The "# expect:" comments in samples/events.log belong to 4.14.
+#
+#   contains  text that identifies the sample; it must match exactly "count" lines (default 1)
+#   decoder   last decoder that takes the line, null if no UniFi decoder may take it
+#   rule      file name in integration/rules without .yml, null if no rule may match
+#   fields    decoded values to compare
+
+- contains: 'utcTime=2026-10-10T19:54:37.420Z'
+  decoder: unifi-cef
+  rule: config-modified
+  fields:
+    event.code: '546'
+    event.severity: 5
+    source.ip: '192.168.1.59'
+    user.name: 'admin'
+    log.syslog.structured_data.cnt: '5'
+    log.syslog.structured_data.unifi_settings_section: 'System'
+    event.start: '2026-10-10T19:54:37.420Z'
+- contains: '|WiFi Client Disconnected|'
+  decoder: unifi-cef
+  rule: null
+  fields:
+    event.code: '401'
+    event.severity: 2
+    source.ip: '192.168.1.68'
+    log.syslog.structured_data.unifi_client_alias: 'Plug-01 00:02'
+    event.start: '2026-10-10T19:54:50.008Z'
+- contains: '|WiFi Client Roamed|'
+  decoder: unifi-cef
+  rule: null
+  fields:
+    event.code: '402'
+    event.severity: 1
+    source.ip: '192.168.1.63'
+    log.syslog.structured_data.unifi_client_alias: 'Watch-01 00:04'
+    event.start: '2026-10-10T19:54:50.577Z'
+- contains: '|WiFi Client Connected|'
+  decoder: unifi-cef
+  rule: null
+  fields:
+    event.code: '400'
+    event.severity: 1
+    source.ip: '192.168.1.232'
+    log.syslog.structured_data.unifi_client_alias: 'Switch-01 00:05'
+    event.start: '2026-10-10T19:55:09.208Z'
+- contains: '|New WiFi Client Connected|'
+  decoder: unifi-cef
+  rule: new-wifi-client
+  fields:
+    event.code: '412'
+    event.severity: 3
+    source.ip: '192.168.1.157'
+    log.syslog.structured_data.unifi_client_alias: 'Plug-02 00:30'
+    event.start: '2026-11-22T21:15:53.509Z'
+- contains: 'utcTime=2026-10-10T20:05:13.096Z'
+  decoder: unifi-cef
+  rule: honeypot-triggered
+  fields:
+    event.code: '202'
+    event.severity: 6
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_client_alias: 'Laptop-01 00:07'
+    event.start: '2026-10-10T20:05:13.096Z'
+- contains: 'utcTime=2026-09-08T22:51:42.411Z'
+  decoder: unifi-cef
+  rule: threat-detected
+  fields:
+    event.code: '201'
+    event.severity: 9
+    source.ip: '203.0.113.10'
+    host.name: 'Gateway Max'
+    event.start: '2026-09-08T22:51:42.411Z'
+- contains: '|Threat Detected and Blocked|3|'
+  decoder: unifi-cef
+  rule: threat-detected-internal
+  fields:
+    event.code: '201'
+    event.severity: 3
+    destination.ip: '192.168.20.196'
+    destination.port: 135
+    host.name: 'Gateway Max'
+    rule.id: '2001581'
+    event.start: '2026-11-28T18:08:44.064Z'
+- contains: 'utcTime=2026-11-28T18:13:44.566Z'
+  decoder: unifi-cef
+  rule: threat-detected-internal
+  fields:
+    event.code: '201'
+    event.severity: 9
+    destination.ip: '192.168.20.2'
+    destination.port: 80
+    host.name: 'Gateway Max'
+    rule.id: '2022028'
+    event.start: '2026-11-28T18:13:44.566Z'
+- contains: '|Device Updated|'
+  decoder: unifi-cef
+  rule: device-updated
+  fields:
+    event.code: '510'
+    event.severity: 4
+    host.name: 'U6 Mesh Pro'
+    event.start: '2026-09-19T07:02:03.109Z'
+- contains: '|Network Updated|'
+  decoder: unifi-cef
+  rule: application-updated
+  fields:
+    event.code: '578'
+    event.severity: 4
+    event.start: '2026-09-16T04:14:32.207Z'
+- contains: '|AP Meshed|'
+  decoder: unifi-cef
+  rule: ap-meshed
+  fields:
+    event.code: '575'
+    event.severity: 7
+    host.name: 'U6 Mesh Office'
+    event.start: '2026-10-08T13:47:53.331Z'
+- contains: '|Internet Down|'
+  decoder: unifi-cef
+  rule: internet-down
+  fields:
+    event.code: '100'
+    event.severity: 10
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-09-14T14:13:54.306Z'
+- contains: '|Multiple Internet Disconnections|'
+  decoder: unifi-cef
+  rule: multiple-internet-disconnections
+  fields:
+    event.code: '101'
+    event.severity: 10
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    log.syslog.structured_data.cnt: '2'
+    event.start: '2026-09-14T14:15:07.143Z'
+- contains: '|Temporary Internet Disconnection|'
+  decoder: unifi-cef
+  rule: temporary-internet-disconnection
+  fields:
+    event.code: '104'
+    event.severity: 6
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-09-10T06:58:53.982Z'
+- contains: '|Internet Restored|'
+  decoder: unifi-cef
+  rule: internet-restored
+  fields:
+    event.code: '107'
+    event.severity: 6
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-09-14T14:15:07.028Z'
+- contains: '|High Latency Detected|'
+  decoder: unifi-cef
+  rule: high-latency
+  fields:
+    event.code: '112'
+    event.severity: 4
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-10-07T22:30:35.638Z'
+- contains: '|Packet Loss Detected|'
+  decoder: unifi-cef
+  rule: packet-loss
+  fields:
+    event.code: '113'
+    event.severity: 4
+    host.name: 'Gateway Max'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-09-14T11:13:33.483Z'
+- contains: 'utcTime=2026-09-14T11:16:25.953Z'
+  decoder: unifi-cef
+  rule: device-offline
+  fields:
+    event.code: '512'
+    event.severity: 8
+    host.name: 'Cable Internet'
+    event.start: '2026-09-14T11:16:25.953Z'
+- contains: '|Multiple Devices Offline|'
+  decoder: unifi-cef
+  rule: multiple-devices-offline
+  fields:
+    event.code: '515'
+    event.severity: 9
+    log.syslog.structured_data.cnt: '3'
+    event.start: '2026-09-15T08:04:00.298Z'
+- contains: '|Multiple Devices Reconnected|'
+  decoder: unifi-cef
+  rule: multiple-devices-reconnected
+  fields:
+    event.code: '516'
+    event.severity: 5
+    log.syslog.structured_data.cnt: '2'
+    event.start: '2026-09-14T13:08:37.483Z'
+- contains: '|AP Stopped Mesh|'
+  decoder: unifi-cef
+  rule: ap-stopped-mesh
+  fields:
+    event.code: '576'
+    event.severity: 5
+    host.name: 'U6 Mesh Office'
+    event.start: '2026-10-08T13:47:17.682Z'
+- contains: '|WiFi Impersonation Detected|'
+  decoder: unifi-cef
+  rule: wifi-impersonation
+  fields:
+    event.code: '529'
+    event.severity: 6
+    event.start: '2026-08-29T07:05:41.792Z'
+- contains: '|Wired Client Disconnected|'
+  decoder: unifi-cef
+  rule: null
+  fields:
+    event.code: '404'
+    event.severity: 2
+    source.ip: '192.168.5.10'
+    log.syslog.structured_data.unifi_client_alias: 'Server-01'
+    event.start: '2026-10-10T19:13:24.300Z'
+- contains: '|Device Adopted|'
+  decoder: unifi-cef
+  rule: device-adopted
+  fields:
+    event.code: '504'
+    event.severity: 1
+    host.name: 'USW Flex Mini'
+    user.name: 'admin'
+    event.start: '2026-09-11T23:46:37.429Z'
+- contains: '|Device Ready for Adoption|'
+  decoder: unifi-cef
+  rule: device-ready-for-adoption
+  fields:
+    event.code: '502'
+    event.severity: 1
+    host.name: 'USW Flex Mini'
+    event.start: '2026-09-11T23:45:35.760Z'
+- contains: '|Device Reconnected|'
+  decoder: unifi-cef
+  rule: device-reconnected
+  fields:
+    event.code: '513'
+    event.severity: 3
+    host.name: 'U6 Mesh Office'
+    event.start: '2026-08-29T07:13:56.750Z'
+- contains: 'utcTime=2026-10-10T19:45:07.298Z'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 4
+    source.ip: '192.168.1.59'
+    user.name: 'admin'
+    event.start: '2026-10-10T19:45:07.298Z'
+- contains: 'utcTime=2026-09-26T22:07:55.067Z'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 4
+    source.ip: '192.168.1.220'
+    user.name: 'admin'
+    event.start: '2026-09-26T22:07:55.067Z'
+- contains: '|Config Removed|'
+  decoder: unifi-cef
+  rule: config-removed
+  fields:
+    event.code: '549'
+    event.severity: 6
+    source.ip: '192.168.1.252'
+    user.name: 'admin'
+    log.syslog.structured_data.unifi_settings_section: 'Client'
+    event.start: '2026-09-11T23:46:37.502Z'
+- contains: '|Config Created|'
+  decoder: unifi-cef
+  rule: firewall-config-changed
+  fields:
+    event.code: '545'
+    event.severity: 5
+    source.ip: '192.168.1.59'
+    user.name: 'admin'
+    log.syslog.structured_data.cnt: '27'
+    log.syslog.structured_data.unifi_settings_section: 'Firewall Policy'
+    event.start: '2026-10-04T17:31:01.332Z'
+- contains: 'utcTime=2026-09-11T23:47:42.873Z'
+  decoder: unifi-cef
+  rule: config-modified
+  fields:
+    event.code: '546'
+    event.severity: 5
+    user.name: 'Network Application'
+    log.syslog.structured_data.cnt: '4'
+    log.syslog.structured_data.unifi_settings_section: 'Device'
+    event.start: '2026-09-11T23:47:42.873Z'
+- contains: '|Blocked by Firewall|4|'
+  decoder: unifi-cef
+  rule: blocked-by-firewall
+  fields:
+    event.code: '203'
+    event.severity: 4
+    source.ip: '192.168.20.42'
+    destination.ip: '203.0.113.20'
+    destination.port: 443
+    event.start: '2026-11-20T18:15:04.748Z'
+- contains: '|Wired Client Connected|'
+  decoder: unifi-cef
+  rule: null
+  fields:
+    event.code: '403'
+    event.severity: 1
+    source.ip: '192.168.30.71'
+    log.syslog.structured_data.unifi_client_alias: 'Server-01'
+    event.start: '2026-11-20T18:16:33.521Z'
+- contains: 'utcTime=2026-11-20T18:30:03.248Z'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 4
+    source.ip: '198.51.100.7'
+    user.name: 'admin'
+    event.start: '2026-11-20T18:30:03.248Z'
+- contains: 'utcTime=2026-11-20T18:31:24.550Z'
+  decoder: unifi-cef
+  rule: honeypot-triggered
+  fields:
+    event.code: '202'
+    event.severity: 6
+    host.name: 'UDM Pro'
+    log.syslog.structured_data.unifi_client_alias: 'Laptop-02'
+    event.start: '2026-11-20T18:31:24.550Z'
+- contains: '|VPN Client Connected|'
+  decoder: unifi-cef
+  rule: vpn-connected
+  fields:
+    event.code: '520'
+    event.severity: 1
+    source.ip: '203.0.113.50'
+    user.name: 'Phone-01'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-11-20T18:32:40.313Z'
+- contains: '|Teleport Client Connected|'
+  decoder: unifi-cef
+  rule: vpn-connected
+  fields:
+    event.code: '522'
+    event.severity: 1
+    source.ip: '192.168.50.1'
+    user.name: 'user01'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-11-20T18:33:20.908Z'
+- contains: '|Teleport Client Disconnected|'
+  decoder: unifi-cef
+  rule: vpn-disconnected
+  fields:
+    event.code: '523'
+    event.severity: 2
+    user.name: 'user01'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-11-20T18:33:34.445Z'
+- contains: '|VPN Client Disconnected|'
+  decoder: unifi-cef
+  rule: vpn-disconnected
+  fields:
+    event.code: '521'
+    event.severity: 2
+    user.name: 'Phone-01'
+    log.syslog.structured_data.unifi_wan_id: 'WAN1'
+    event.start: '2026-11-20T18:33:53.198Z'
+- contains: 'utcTime=2026-11-20T18:36:23.813Z'
+  decoder: unifi-cef
+  rule: device-offline
+  fields:
+    event.code: '512'
+    event.severity: 8
+    host.name: 'AP-01'
+    event.start: '2026-11-20T18:36:23.813Z'
+- contains: 'UNIFIadmin=admin src=198.51.100.7 msg=admin accessed'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 1
+    source.ip: '198.51.100.7'
+    user.name: 'admin'
+- contains: '|Threat Detected and Blocked|7|'
+  decoder: unifi-cef
+  rule: intrusion-high-risk
+  fields:
+    event.code: '900'
+    event.severity: 7
+    source.ip: '203.0.113.9'
+- contains: '|Blocked by Firewall|3|'
+  decoder: unifi-cef
+  rule: blocked-by-firewall
+  fields:
+    event.code: '903'
+    event.severity: 3
+    source.ip: '198.51.100.4'
+- contains: '|WAN Failover|'
+  decoder: unifi-cef
+  rule: wan-failover
+  fields:
+    event.code: '904'
+    event.severity: 5
+- contains: '|Synthetic Severity Nine|'
+  decoder: unifi-cef
+  rule: severity-high
+  fields:
+    event.code: '906'
+    event.severity: 9
+- contains: '|Synthetic Severity Eight|'
+  decoder: unifi-cef
+  rule: severity-elevated
+  fields:
+    event.code: '907'
+    event.severity: 8
+- contains: '|Synthetic Severity Four|'
+  decoder: unifi-cef
+  rule: severity-moderate
+  fields:
+    event.code: '908'
+    event.severity: 4
+- contains: 'UNIFIcategory=System src=198.51.100.7 msg=test'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 1
+    source.ip: '198.51.100.7'
+- contains: 'Oct 10 16:00:00 UDM-Pro unifi: CEF'
+  decoder: unifi-cef
+  rule: admin-access
+  fields:
+    event.code: '544'
+    event.severity: 1
+    source.ip: '198.51.100.7'
+- contains: '|Synthetic Severity Ten|'
+  decoder: unifi-cef
+  rule: severity-high
+  fields:
+    event.code: '909'
+    event.severity: 10
+- contains: 'syswrapper[5247]:'
+  decoder: null
+  rule: null
+- contains: 'sshd[1]:'
+  decoder: null
+  rule: null
+- contains: '"domain":"ads.example.com","ip":"192.0.2.44"'
+  decoder: unifi-dns
+  rule: null
+  fields:
+    dns.question.name: 'ads.example.com'
+    source.ip: '192.0.2.44'
+    network.transport: 'udp'
+- contains: '"domain":"blocked.example.net","ip":"192.0.2.45"'
+  decoder: unifi-dns
+  rule: dns-content-filter-block
+  fields:
+    dns.question.name: 'blocked.example.net'
+    source.ip: '192.0.2.45'
+    network.transport: 'tcp'
+- contains: '"domain":"tracker.example.org","ip":"192.0.2.46"'
+  decoder: unifi-dns
+  rule: null
+  fields:
+    dns.question.name: 'tracker.example.org'
+    source.ip: '192.0.2.46'
+    network.transport: 'udp'
+- contains: 'DHCPACK('
+  decoder: unifi-dhcp
+  rule: null
+  fields:
+    event.action: 'dhcpack'
+    source.mac: '02:00:00:00:00:0c'
+- contains: 'DHCPDISCOVER('
+  decoder: unifi-dhcp
+  rule: null
+  fields:
+    event.action: 'dhcpdiscover'
+    source.mac: '02:00:00:00:00:0c'
+- contains: 'DHCPOFFER('
+  decoder: unifi-dhcp
+  rule: null
+  fields:
+    event.action: 'dhcpoffer'
+    source.mac: '02:00:00:00:00:0c'
+- contains: 'ubios-udapi-server[1626]:'
+  decoder: null
+  rule: null
+- contains: 'mcad[2201]:'
+  decoder: null
+  rule: null
+- contains: 'ubnt-idsips-daemon[3310]:'
+  decoder: null
+  rule: null
+- contains: 'hostapd[5282]:'
+  decoder: null
+  rule: null
+- contains: 'kernel:'
+  decoder: null
+  rule: null
+- contains: 'AP-STA-POSSIBLE-PSK-MISMATCH'
+  count: 8
+  decoder: unifi-wifi-auth
+  rule: wifi-password-mismatch
+  fields:
+    source.mac: '02:00:00:00:00:31'
+    host.name: 'AP-Name'
+- contains: 'INF-DB:'
+  decoder: null
+  rule: null
+- contains: '"domain":"blocked.example.net","ip":"198.51.100.77"'
+  count: 30
+  decoder: unifi-dns
+  rule: dns-content-filter-block
+  fields:
+    dns.question.name: 'blocked.example.net'
+    source.ip: '198.51.100.77'
+    network.transport: 'udp'
