@@ -22,12 +22,13 @@ Every key has its own sibling decoder, so a key missing from one event does not 
 
 ### Device syslog (not CEF)
 
-With SIEM logging on, UniFi devices also send plain syslog. Four more decoders cover it:
+With SIEM logging on, UniFi devices also send plain syslog. Five more decoders cover it:
 
 | Decoder | Lines | Fields |
 |---|---|---|
 | `ubiquiti-coredns` | Gateway DNS filtering (`coredns`): ad blocks and content-filter blocks, one JSON object per line | `unifi_dns_type`, `unifi_dns_category`, `unifi_dns_domain`, `unifi_client_ip`, `unifi_client_mac`, `unifi_dns_time`, `unifi_dns_unix_ms`, plus `srcip`, `srcport`, `dstip`, `dstport`, `protocol` |
 | `ubiquiti-dhcp` | Gateway DHCP (`dnsmasq-dhcp`) | `unifi_dhcp_message`, `unifi_dhcp_interface`, `srcip`, `unifi_client_mac`, `unifi_client_hostname` |
+| `ubiquiti-reputation` | Connections the gateway blocked because of an address's reputation (`ulogd`, `IP_REPUTATION_ALERT`). Logged only when the gateway's own alert script fails | `unifi_reputation_result`, `srcip`, `srcport`, `dstip`, `dstport`, `protocol` |
 | `ubiquiti-syslog` | Gateway daemons such as `ubios-udapi-server` and `mcad` (status and provisioning output) | none |
 | `ubiquiti-device` | Switch output sent without a syslog timestamp (`<host> <mac>,<model-firmware>: <process>: …`) | `unifi_device_mac`, `unifi_device_firmware`, `unifi_device_process` |
 

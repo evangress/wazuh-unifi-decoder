@@ -1450,6 +1450,54 @@
 </decoder>
 
 <!--
+  ubiquiti-reputation: connections the gateway blocked because of the address's
+  reputation. The gateway hands each block to a script of its own; when that
+  script fails, ulogd logs the call, and this line is the only syslog record:
+    Nov 22 10:00:00 GW-Name ulogd[4711]: IP_REPUTATION_ALERT: command failed [/usr/bin/mca-custom-alert.sh -k event_string -v "EVT_GW_IpReputationAlert" -k msg -v "IPReputationBlock"  -k srcip -v "192.0.2.10" ...]
+  Other ulogd messages are left to the stock ruleset.
+-->
+<decoder name="ubiquiti-reputation">
+	<program_name>^ulogd$</program_name>
+	<prematch type="pcre2">^IP_REPUTATION_ALERT: </prematch>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k msg -[vj] "([^"]*)"</regex>
+	<order>unifi_reputation_result</order>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k srcip -[vj] "([0-9A-Fa-f.:]+)"</regex>
+	<order>srcip</order>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k src_port -[vj] "(\d+)"</regex>
+	<order>srcport</order>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k dstip -[vj] "([0-9A-Fa-f.:]+)"</regex>
+	<order>dstip</order>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k dest_port -[vj] "(\d+)"</regex>
+	<order>dstport</order>
+</decoder>
+
+<decoder name="ubiquiti-reputation">
+	<parent>ubiquiti-reputation</parent>
+	<regex type="pcre2"> -k protocol -[vj] "([^"]*)"</regex>
+	<order>protocol</order>
+</decoder>
+
+<!--
   ubiquiti-syslog: UniFi OS gateway daemons that report state and
   provisioning, e.g. "GW-Name ubios-udapi-server[1626]: ...". Matched by
   program name only; generic Linux daemons (dnsmasq, ulogd, earlyoom,

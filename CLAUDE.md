@@ -77,7 +77,7 @@ Both capture up to the next `key=` token or the end of the line. Copy one of the
 
 ## Device syslog decoders (not CEF)
 
-`ubiquiti-coredns`, `ubiquiti-dhcp`, `ubiquiti-syslog` and `ubiquiti-device` (end of the file) decode the plain syslog UniFi devices send. They have their own decoder names so they never join the `ubiquiti` CEF sibling chain (a prematch-less sibling there would take over). Verified with wazuh-logtest on 4.14.10: the gateway's doubled hostname header leaves `coredns` lines without a program name, and access-point lines (`<mac>,<model-firmware>: …`) are taken by the stock `symantec-av` decoder; adding a custom child to `symantec-av` breaks its own regex for real Symantec logs, so don't. Samples are in `samples/events.log` under "device syslog".
+`ubiquiti-coredns`, `ubiquiti-dhcp`, `ubiquiti-reputation`, `ubiquiti-syslog` and `ubiquiti-device` (end of the file) decode the plain syslog UniFi devices send. They have their own decoder names so they never join the `ubiquiti` CEF sibling chain (a prematch-less sibling there would take over). Verified with wazuh-logtest on 4.14.10: the gateway's doubled hostname header leaves `coredns` lines without a program name, and access-point lines (`<mac>,<model-firmware>: …`) are taken by the stock `symantec-av` decoder; adding a custom child to `symantec-av` breaks its own regex for real Symantec logs, so don't. Samples are in `samples/events.log` under "device syslog".
 
 ## Companion rules repo
 
