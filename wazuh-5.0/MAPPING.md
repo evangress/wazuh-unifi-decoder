@@ -150,7 +150,7 @@ These 134 are only stored as `log.syslog.structured_data.<name>`.
 | `event.start` | The device's own time: `UNIFIutcTime`, or the time in a DNS event. The time in the syslog header is not used, because it has no year and no time zone |
 | `observer.hostname` | Host name from the syslog header, if there is one |
 | `related.ip`, `related.user` | All addresses and users of the event together |
-| `tags` | `unifi-other` or `unifi-other-security` on CEF events without a specific rule. `unifi-ambiguous` on CEF events with doubtful names, see the README |
+| `tags` | `unifi-other` or `unifi-other-security` on CEF events without a specific rule. `unifi-ambiguous` or `unifi-unlisted` on CEF events whose keys are not as expected, see the README |
 
 ## Rules
 

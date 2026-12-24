@@ -5,6 +5,7 @@ catches mistakes in the content itself. An operation it does not know raises an 
 Python's "re" stands in for RE2; rx() refuses the constructs that RE2 does not have.
 """
 import datetime
+import functools
 import ipaddress
 import json
 import re
@@ -31,12 +32,14 @@ def put(event, path, value):
     event[keys[-1]] = json.loads(json.dumps(value))
 
 
+@functools.lru_cache(None)
 def rx(pattern):
     if re.search(r"\(\?(?:[=!]|<[=!])|\\[1-9]|[*+?}]\+", pattern):
         raise ValueError(f"not an RE2 pattern: {pattern}")
     return re.compile(pattern, re.ASCII)
 
 
+@functools.lru_cache(None)
 def parse_helper(text):
     """Split name(arg, ...) as the engine does. Return None for a plain value."""
     match = re.match(r"(\w+)\(", text)

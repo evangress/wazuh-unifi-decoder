@@ -35,163 +35,173 @@ normalize:
       - event.provider: $observer.product
       - _action: $_unifi.unifi_event_name
       - _action: snake_case_keys()
-  # Which part of the line can be believed. Names are written without quotes, and some are
-  # chosen by whoever joins the network: a client called "x src=192.0.2.1" adds a key. So
-  # nothing from the first such name on is believed, unless all keys from there to the end
-  # of the line are exactly the ones, in the order, that this kind of event has. The lists
-  # come from samples/events.log. A kind of event that is not listed is not believed there.
-  # _trusted is the part that the rest of this decoder reads.
+  # Which part of the line can be believed. Values are written without quotes, and some are
+  # chosen by whoever joins the network: a client called "x src=192.0.2.1" adds a key.
+  # So this decoder lists all known keys of the line in their order and compares the list with
+  # the one that this kind of event has. The lists come from samples/events.log.
+  # All or nothing: if the list is right, the line counts. If not, only category and
+  # subcategory count, which stand in front of everything that anybody can choose. There is
+  # no attempt to save a part of a doubtful line, because the names decide where parts end.
+  # The rest of this decoder reads _trusted and never _ext.
   - map:
-      - _client_part: regex_extract($_ext, '(?:^|\\s)((?:UNIFIclientAlias|UNIFIclientHostname|UNIFIsrcClientAlias|UNIFIsrcClientHostname|UNIFIdstClientAlias|UNIFIdstClientHostname|UNIFIwifiName|UNIFIdstDomain|suser|UNIFIsettingsChanges|UNIFIsettingsEntry)=.*)$')
-      - _key_list: regex_extract_all($_client_part, '(?:^|\\s)(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
+      - _key_list: regex_extract_all($_ext, '(?:^|\\s)(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
       - _keys: join($_key_list, ' ')
+      - _trusted: nothing
+      - _trusted: regex_extract($_ext, '^(UNIFIcategory=[^=]*(?:\\sUNIFIsubCategory=[^=]*)?)\\s[A-Za-z0-9_]+=')
+  # Any kind of event: a line without names in front of msg
+  - check:
+      - _keys: regex_match('^(?:UNIFIcategory )?(?:UNIFIsubCategory )?(?:UNIFIrisk )?(?:src )?msg$')
+    map:
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^(?:New )?WiFi Client Connected$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIauthMethod UNIFIWiFiRssi UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIconnectedToDeviceName (?:UNIFIconnectedToDevicePort )?UNIFIconnectedToDeviceIp UNIFIconnectedToDeviceMac UNIFIconnectedToDeviceModel UNIFIconnectedToDeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIauthMethod UNIFIWiFiRssi UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^WiFi Client Disconnected$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIwifiAirtimeUtilization UNIFIwifiInterference UNIFIlastConnectedToWiFiRssi UNIFIduration UNIFIusageDown UNIFIusageUp UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIlastConnectedToDeviceName (?:UNIFIlastConnectedToDevicePort )?UNIFIlastConnectedToDeviceIp UNIFIlastConnectedToDeviceMac UNIFIlastConnectedToDeviceModel UNIFIlastConnectedToDeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIwifiAirtimeUtilization UNIFIwifiInterference UNIFIlastConnectedToWiFiRssi UNIFIduration UNIFIusageDown UNIFIusageUp UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^WiFi Client Roamed$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIWiFiRssi UNIFIlastConnectedToWiFiChannel UNIFIlastConnectedToWiFiChannelWidth UNIFIlastConnectedToWiFiBand UNIFIlastConnectedToWiFiRssi UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIconnectedToDeviceName (?:UNIFIconnectedToDevicePort )?UNIFIconnectedToDeviceIp UNIFIconnectedToDeviceMac UNIFIconnectedToDeviceModel UNIFIconnectedToDeviceVersion UNIFIlastConnectedToDeviceName (?:UNIFIlastConnectedToDevicePort )?UNIFIlastConnectedToDeviceIp UNIFIlastConnectedToDeviceMac UNIFIlastConnectedToDeviceModel UNIFIlastConnectedToDeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIwifiChannel UNIFIwifiChannelWidth UNIFIwifiName UNIFIwifiBand UNIFIWiFiRssi UNIFIlastConnectedToWiFiChannel UNIFIlastConnectedToWiFiChannelWidth UNIFIlastConnectedToWiFiBand UNIFIlastConnectedToWiFiRssi UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^Wired Client Connected$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIlinkSpeed UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIconnectedToDeviceName (?:UNIFIconnectedToDevicePort )?UNIFIconnectedToDeviceIp UNIFIconnectedToDeviceMac UNIFIconnectedToDeviceModel UNIFIconnectedToDeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIlinkSpeed UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^Wired Client Disconnected$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIduration UNIFIusageDown UNIFIusageUp UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIlastConnectedToDeviceName (?:UNIFIlastConnectedToDevicePort )?UNIFIlastConnectedToDeviceIp UNIFIlastConnectedToDeviceMac UNIFIlastConnectedToDeviceModel UNIFIlastConnectedToDeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientI[pP] UNIFIclientMac UNIFIduration UNIFIusageDown UNIFIusageUp UNIFInetworkName UNIFInetworkSubnet UNIFInetworkVlan UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^Honeypot Triggered$')
-      - _keys: regex_match('^UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientMac UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIclientAlias (?:UNIFIclientHostname )?UNIFIclientMac UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
-      - _unifi.unifi_event_name: regex_match('^Threat Detected')
-      - _keys: regex_match('^(?:UNIFIdstClientAlias (?:UNIFIdstClientHostname )?UNIFIdstClientMac UNIFIdstClientModel|UNIFIsrcClientAlias (?:UNIFIsrcClientHostname )?UNIFIsrcClientMac UNIFIsrcClientModel UNIFIsrcZone UNIFIdstZone UNIFItotalBytes UNIFItotalPackets UNIFIpacketsReceived UNIFIpacketsSent UNIFIbytesReceived UNIFIbytesSent UNIFIflowCount UNIFIflowId UNIFIflowStartTime UNIFIipsSessionId UNIFIipsSignature UNIFIipsSignatureId) UNIFIutcTime msg$')
+      - _unifi.unifi_event_name: regex_match('^Threat Detected.*$')
+      - _keys: regex_match('^(?:UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion src|UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost proto spt dpt act app UNIFIrisk UNIFIpolicyName UNIFIpolicyType UNIFIdirection deviceInboundInterface deviceOutboundInterface UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion dst) (?:UNIFIdstClientAlias (?:UNIFIdstClientHostname )?UNIFIdstClientMac UNIFIdstClientModel|UNIFIsrcClientAlias (?:UNIFIsrcClientHostname )?UNIFIsrcClientMac UNIFIsrcClientModel UNIFIsrcZone UNIFIdstZone UNIFItotalBytes UNIFItotalPackets UNIFIpacketsReceived UNIFIpacketsSent UNIFIbytesReceived UNIFIbytesSent UNIFIflowCount UNIFIflowId UNIFIflowStartTime UNIFIipsSessionId UNIFIipsSignature UNIFIipsSignatureId) UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^Blocked by Firewall$')
-      - _keys: regex_match('^UNIFIsrcClientAlias (?:UNIFIsrcClientHostname )?UNIFIsrcClientIp UNIFIsrcClientMac UNIFIsrcClientModel UNIFIsrcZone UNIFIdstRegion UNIFIdstZone UNIFIdstDomain UNIFIfirewallPolicy UNIFItotalBytes UNIFItotalPackets UNIFIflowCount UNIFIflowId UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost proto spt dpt act app UNIFIrisk UNIFIpolicyName UNIFIpolicyType UNIFIdirection deviceInboundInterface deviceOutboundInterface dst UNIFIsrcClientAlias (?:UNIFIsrcClientHostname )?UNIFIsrcClientIp UNIFIsrcClientMac UNIFIsrcClientModel UNIFIsrcZone UNIFIdstRegion UNIFIdstZone UNIFIdstDomain UNIFIfirewallPolicy UNIFItotalBytes UNIFItotalPackets UNIFIflowCount UNIFIflowId UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^WiFi Impersonation Detected$')
-      - _keys: regex_match('^UNIFIwifiName UNIFIwifiBand UNIFIbssid UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdetectedByApAndSignalStrength UNIFIdetectedByQty UNIFIwifiChannel UNIFIwifiName UNIFIwifiBand UNIFIbssid UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
-      - _unifi.unifi_event_name: regex_match('^(?:VPN|Teleport) Client Connected$')
-      - _keys: regex_match('^suser UNIFIclientI[pP] UNIFIvpnName UNIFIvpnType UNIFIvpnServerAddress UNIFIvpnSubnet UNIFIutcTime msg$')
+      - _unifi.unifi_event_name: regex_match('^VPN Client Connected$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIwanId src suser UNIFIclientI[pP] UNIFIvpnName UNIFIvpnType UNIFIvpnServerAddress UNIFIvpnSubnet UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Teleport Client Connected$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIwanId suser UNIFIclientI[pP] UNIFIvpnName UNIFIvpnType UNIFIvpnServerAddress UNIFIvpnSubnet UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^(?:VPN|Teleport) Client Disconnected$')
-      - _keys: regex_match('^suser UNIFIduration UNIFIusageDown UNIFIusageUp UNIFIvpnName UNIFIvpnType UNIFIvpnServerAddress UNIFIvpnSubnet UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIwanId suser UNIFIduration UNIFIusageDown UNIFIusageUp UNIFIvpnName UNIFIvpnType UNIFIvpnServerAddress UNIFIvpnSubnet UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
       - _unifi.unifi_event_name: regex_match('^Config (?:Created|Modified|Removed)$')
-      - _keys: regex_match('^UNIFIsettingsChanges (?:UNIFIaccessMethod UNIFIsettingsSection UNIFIsettingsEntry UNIFIadmin src|UNIFIsettingsSection UNIFIsettingsEntry UNIFIadmin) (?:cnt )?UNIFIutcTime msg$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIsettingsChanges (?:UNIFIaccessMethod UNIFIsettingsSection UNIFIsettingsEntry UNIFIadmin src (?:cnt )?|UNIFIsettingsSection UNIFIsettingsEntry UNIFIadmin cnt )UNIFIutcTime msg$')
     map:
-      - _keys_as_expected: true
+      - _keys_ok: true
   - check:
-      - _client_part: exists()
-      - _keys_as_expected: not_exists()
+      - _unifi.unifi_event_name: regex_match('^(?:Admin|Network) Accessed.*$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIaccessMethod UNIFIadmin (?:src UNIFIutcTime|src) msg$')
     map:
-      - _doubt.client: true
-  # Names that only administrators set (devices, networks, policies, themselves) get a weaker
-  # check in the part before: the next key must be the usual one, and the keys that follow
-  # such names must not appear twice.
-  - map:
-      - _site_part: $_ext
-      - _site_part: regex_extract($_ext, '^(.*?)\\smsg=')
-      - _site_part: regex_extract($_ext, '^(.*?)\\s(?:UNIFIclientAlias|UNIFIclientHostname|UNIFIsrcClientAlias|UNIFIsrcClientHostname|UNIFIdstClientAlias|UNIFIdstClientHostname|UNIFIwifiName|UNIFIdstDomain|suser|UNIFIsettingsChanges|UNIFIsettingsEntry)=')
-      - _trusted: $_ext
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Device Updated$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIdevicePriorVersion UNIFIupdateTrigger UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Network Updated$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIapplication UNIFIapplicationVersion UNIFIapplicationPriorVersion UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Device Adopted$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIadmin UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Device Ready for Adoption$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Device Offline$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion (?:UNIFIconnectedToDeviceName (?:UNIFIconnectedToDevicePort )?UNIFIconnectedToDeviceIp UNIFIconnectedToDeviceMac UNIFIconnectedToDeviceModel UNIFIconnectedToDeviceVersion )?UNIFIreference UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Device Reconnected$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIconnectedToDeviceName (?:UNIFIconnectedToDevicePort )?UNIFIconnectedToDeviceIp UNIFIconnectedToDeviceMac UNIFIconnectedToDeviceModel UNIFIconnectedToDeviceVersion UNIFIreportedDuration UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Multiple Devices (?:Offline|Reconnected)$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceList cnt (?:UNIFIreference )?UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^AP Meshed$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFImeshParentDeviceName UNIFImeshParentDeviceIp UNIFImeshParentDeviceMac UNIFImeshParentDeviceModel UNIFImeshParentDeviceVersion UNIFIreference UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^AP Stopped Mesh$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIpriorMeshParentDeviceName UNIFIpriorMeshParentDeviceIp UNIFIpriorMeshParentDeviceMac UNIFIpriorMeshParentDeviceModel UNIFIpriorMeshParentDeviceVersion UNIFIreference UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Internet Down$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIwanName UNIFIwanId UNIFIwanPort UNIFIwanIsp UNIFIwanSla UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Multiple Internet Disconnections$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIwanName UNIFIwanId UNIFIwanPort UNIFIwanIsp UNIFIwanSubnet UNIFIwanSla cnt UNIFIreportedDuration UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^(?:Temporary Internet Disconnection|Internet Restored)$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIwanName UNIFIwanId UNIFIwanPort UNIFIwanIsp UNIFIwanSubnet UNIFIwanSla UNIFIreportedDuration UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^High Latency Detected$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIwanName UNIFIwanId UNIFIwanPort UNIFIwanIsp UNIFIwanSubnet UNIFIwanSla UNIFIwanLatency UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _unifi.unifi_event_name: regex_match('^Packet Loss Detected$')
+      - _keys: regex_match('^UNIFIcategory (?:UNIFIsubCategory )?(?:UNIFIsite )?UNIFIhost UNIFIdeviceMac UNIFIdeviceName UNIFIdeviceModel UNIFIdeviceIp UNIFIdeviceVersion UNIFIwanName UNIFIwanId UNIFIwanIsp UNIFIwanSla UNIFIutcTime msg$')
+    map:
+      - _keys_ok: true
+  - check:
+      - _keys_ok: exists()
+    map:
       - _trusted: regex_extract($_ext, '^(.*?)\\smsg=')
-  - map:
-      - _next.admin: regex_extract($_site_part, '\\sUNIFIadmin=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.device_name: regex_extract($_site_part, '\\sUNIFIdeviceName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.device_list: regex_extract($_site_part, '\\sUNIFIdeviceList=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.detected_by: regex_extract($_site_part, '\\sUNIFIdetectedByApAndSignalStrength=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.connected_to: regex_extract($_site_part, '\\sUNIFIconnectedToDeviceName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.last_connected_to: regex_extract($_site_part, '\\sUNIFIlastConnectedToDeviceName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.mesh_parent: regex_extract($_site_part, '\\sUNIFImeshParentDeviceName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.prior_mesh_parent: regex_extract($_site_part, '\\sUNIFIpriorMeshParentDeviceName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.network_name: regex_extract($_site_part, '\\sUNIFInetworkName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.wan_name: regex_extract($_site_part, '\\sUNIFIwanName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-      - _next.policy_name: regex_extract($_site_part, '\\sUNIFIpolicyName=.*?\\s(UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
+  # Is this kind of event in the lists at all? If not, a wrong list is no sign of an attack.
   - check:
-      - _next.admin: regex_not_match('^(?:src|cnt|UNIFIdeviceMac|UNIFIutcTime)$')
+      - _unifi.unifi_event_name: regex_match('^(?:(?:New )?WiFi Client Connected|WiFi Client Disconnected|WiFi Client Roamed|Wired Client Connected|Wired Client Disconnected|Honeypot Triggered|Threat Detected.*|Blocked by Firewall|WiFi Impersonation Detected|VPN Client Connected|Teleport Client Connected|(?:VPN|Teleport) Client Disconnected|Config (?:Created|Modified|Removed)|(?:Admin|Network) Accessed.*|Device Updated|Network Updated|Device Adopted|Device Ready for Adoption|Device Offline|Device Reconnected|Multiple Devices (?:Offline|Reconnected)|AP Meshed|AP Stopped Mesh|Internet Down|Multiple Internet Disconnections|(?:Temporary Internet Disconnection|Internet Restored)|High Latency Detected|Packet Loss Detected)$')
     map:
-      - _doubt.site: true
-  - check:
-      - _next.device_name: regex_not_match('^(?:UNIFIdevice(?:Model|Ip|Mac|Version)|UNIFIutcTime)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.device_list: regex_not_match('^(?:cnt|UNIFIreference|UNIFIutcTime)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.detected_by: regex_not_match('^(?:UNIFIdetectedByQty)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.connected_to: regex_not_match('^(?:UNIFIconnectedToDevice(?:Port|Ip|Mac|Model))$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.last_connected_to: regex_not_match('^(?:UNIFIlastConnectedToDevice(?:Port|Ip|Mac|Model))$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.mesh_parent: regex_not_match('^(?:UNIFImeshParentDeviceIp)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.prior_mesh_parent: regex_not_match('^(?:UNIFIpriorMeshParentDeviceIp)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.network_name: regex_not_match('^(?:UNIFInetworkSubnet|UNIFInetworkVlan|UNIFIutcTime)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.wan_name: regex_not_match('^(?:UNIFIwanId)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _next.policy_name: regex_not_match('^(?:UNIFIpolicyType)$')
-    map:
-      - _doubt.site: true
-  - check:
-      - _site_part: regex_match('\\sUNIFIdeviceMac=.*\\sUNIFIdeviceMac=|\\sUNIFIdeviceModel=.*\\sUNIFIdeviceModel=|\\sUNIFIdeviceIp=.*\\sUNIFIdeviceIp=|\\sUNIFIdetectedByQty=.*\\sUNIFIdetectedByQty=|\\sUNIFIconnectedToDevicePort=.*\\sUNIFIconnectedToDevicePort=|\\sUNIFIconnectedToDeviceIp=.*\\sUNIFIconnectedToDeviceIp=|\\sUNIFIlastConnectedToDevicePort=.*\\sUNIFIlastConnectedToDevicePort=|\\sUNIFIlastConnectedToDeviceIp=.*\\sUNIFIlastConnectedToDeviceIp=|\\sUNIFImeshParentDeviceIp=.*\\sUNIFImeshParentDeviceIp=|\\sUNIFIpriorMeshParentDeviceIp=.*\\sUNIFIpriorMeshParentDeviceIp=|\\sUNIFInetworkSubnet=.*\\sUNIFInetworkSubnet=|\\sUNIFIwanId=.*\\sUNIFIwanId=|\\sUNIFIpolicyType=.*\\sUNIFIpolicyType=|\\sUNIFIutcTime=.*\\sUNIFIutcTime=|\\ssrc=.*\\ssrc=|\\scnt=.*\\scnt=')
-    map:
-      - _doubt.site: true
-  - check:
-      - _client_part: not_exists()
-      - _ext: regex_match('\\smsg=(?:.*\\s)?(?:UNIFI[A-Za-z0-9_]+|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|deviceInboundInterface|deviceOutboundInterface|msg)=')
-    map:
-      - _doubt.site: true
-  - check:
-      - _doubt.client: exists()
-    map:
-      - _trusted: $_site_part
-  - check:
-      - _doubt.site: exists()
-    map:
-      - _trusted: regex_extract($_site_part, '^(.*?)\\s(?:UNIFIadmin|UNIFIdeviceName|UNIFIdeviceList|UNIFIdetectedByApAndSignalStrength|UNIFIconnectedToDeviceName|UNIFIlastConnectedToDeviceName|UNIFImeshParentDeviceName|UNIFIpriorMeshParentDeviceName|UNIFInetworkName|UNIFIwanName|UNIFIpolicyName)=')
+      - _listed: true
   # Vendor keys without a common prefix.
   - map:
       - _unifi.unifi_2ghz_channel: regex_extract($_trusted, '(?:^|\\s)UNIFI2GHzChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
@@ -466,7 +476,7 @@ normalize:
       - user.name: regex_extract($_trusted, '(?:^|\\s)suser=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
       - user.name: $_unifi.unifi_admin
   - check:
-      - _doubt: not_exists()
+      - _keys_ok: exists()
     map:
       - message: regex_extract($_ext, '\\smsg=(\\S.*?)\\s*$')
   - check:
@@ -497,7 +507,7 @@ normalize:
   - check:
       - _class: not_exists()
       - _unifi.unifi_event_name: starts_with('Threat Detected')
-      - _client_part: starts_with(UNIFIsrcClientAlias)
+      - _unifi.unifi_src_client_alias: exists()
     map:
       - _class: threat_detected_internal
   # 4.14 rule 100105
@@ -571,9 +581,15 @@ normalize:
     map:
       - tags: array_append(unifi-other)
   - check:
-      - _doubt: exists()
+      - _keys_ok: not_exists()
+      - _listed: exists()
     map:
       - tags: array_append(unifi-ambiguous)
+  - check:
+      - _keys_ok: not_exists()
+      - _listed: not_exists()
+    map:
+      - tags: array_append(unifi-unlisted)
   - map:
       - event.action: $_action
       - event.action: $_class

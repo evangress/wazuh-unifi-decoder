@@ -119,33 +119,37 @@ rsyslog machine. The decoders accept `CEF:0|`, `CEF: 0|`, `CEF[123]: 0|` and lin
 UniFi writes names without quotes. A client that calls itself `x src=192.0.2.1 UNIFIadmin=root` therefore adds two
 fields to the line. Anyone who can join the network, or only be seen by it, can choose such a name.
 
-The CEF decoder does not believe them:
+The CEF decoder does not believe such a line. It lists all known keys of the line, in order, and compares the list with
+the one that this kind of event has. The lists come from `samples/events.log` and are in
+`integration/decoders/unifi-cef.yml`. It is all or nothing:
 
-- **Names chosen by clients** (client alias and host name, foreign Wi-Fi network, VPN account, remote host name,
-  and changed settings, which may quote them). The keys from the first such name to the end of the line must be
-  exactly the keys of that kind of event, in their order. Otherwise nothing from that name on becomes a field.
-  The order comes from `samples/events.log`; the lists are in `integration/decoders/unifi-cef.yml`.
-- **Names set by administrators** (devices, networks, policies, administrators) in the part before. Here only the next
-  key and repeated keys are checked.
+| The key list | Fields | Tag | Finding |
+| --- | --- | --- | --- |
+| is right | all | | the usual one |
+| is wrong for this kind of event | header, category, subcategory | `unifi-ambiguous` | the usual one, and `ambiguous-event` (medium) |
+| belongs to a kind of event that has no list | header, category, subcategory | `unifi-unlisted` | by severity, as before |
 
-An event that fails is still stored and still gets the finding of its kind, because the kind comes from the CEF
-header. It also gets the tag `unifi-ambiguous` and the finding `ambiguous-event` (medium). The full line is in
-`event.original`.
+The usual finding stays because the kind of event and its severity come from the CEF header, which holds no names. The
+names in its title are then empty; the full line is in `event.original`.
 
-This has a price: **an event of a kind, or from a UniFi version, whose keys are not in the lists is reported as
-ambiguous too** if it contains a client name, and its client fields stay empty. If you see `ambiguous-event` for ordinary
-events, please open an issue with an anonymised line.
+This has a price:
 
-What stays open:
+- **A doubtful line loses its good fields too**, for example the address of an attacker. Saving "the part before the
+  name" was tried and could be fooled, because the names decide where the parts end.
+- **A UniFi version that writes other keys, or another order, makes ordinary events ambiguous.** Kinds of events that
+  are not in the samples only give header fields. If you see either tag on ordinary events, please open an issue with
+  an anonymised line, so that the list can be added.
 
-- **A key that the real event should have but lacks.** If UniFi writes "WiFi Client Connected" without
-  `UNIFIclientIp`, a host name `x UNIFIclientIp=192.0.2.1` puts the planted address exactly where the real one
-  would be. Nothing in the line tells them apart, so `source.ip` is then the planted address. This works only with
-  the one missing key. `tests/hostile.yml` holds this case as "KNOWN GAP".
-- **The name itself** is always what the client says it is. A host name can also be planted through the alias when the
-  event has none.
-- **An administrator** can plant fields through device, network, policy or account names if the event lacks the
-  key that the check looks for.
+What stays open, because the planted line is the same as a genuine one:
+
+- **A client host name or a switch port that the real line lacks.** The lists allow lines without
+  `UNIFIclientHostname` (also `src` and `dst`), `UNIFIconnectedToDevicePort` and `UNIFIlastConnectedToDevicePort`. A client
+  can plant its own host name through the alias, and a device name can plant a port. No rule looks at these fields.
+- **A key that the real line should have but lacks.** If UniFi writes "WiFi Client Connected" without
+  `UNIFIclientIp`, the host name `x UNIFIclientIp=192.0.2.1` puts the planted address exactly where the real one would be,
+  and `source.ip` is the planted address. It works only with exactly the missing key. `tests/hostile.yml` holds this case
+  as "KNOWN GAP".
+- **The name itself** is always only what somebody typed.
 
 ## Tests without a server
 
@@ -155,8 +159,10 @@ python3 tests/offline_check.py --schema /path/to/fields.csv
 ```
 
 `test_tools.py` runs both scripts against a small fake API on 127.0.0.1. `offline_check.py` checks field names,
-rules, the mapping document and all samples with a simulator of the few engine functions used here. It also plants
-every known key in every client-chosen name of the samples and fails if a planted value becomes a field.
+rules, the mapping document and all samples with a simulator of the few engine functions used here. It also makes
+about 41,000 hostile lines (always the same ones): every known key, and pieces of genuine lines, planted in every
+name, setting and message of the samples. It fails if a planted value becomes a field, and if the key lists allow
+more look-alikes than those named above. This takes about half a minute.
 `fields.csv` is part of Wazuh's `wazuh-indexer-plugins` repository, in `wcs/stateless/events/main/docs/`.
 
 Both follow the documentation. They find mistakes in these files, but they cannot show that Wazuh 5.0 behaves

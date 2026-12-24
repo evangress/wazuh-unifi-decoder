@@ -9,6 +9,7 @@ wcs/stateless/events/main/docs/fields.csv. Without it the field names are not ch
 import argparse
 import csv
 import os
+import random
 import re
 import sys
 
@@ -35,36 +36,99 @@ def operations(decoder):
             yield *next(iter(item.items())), False
 
 
-CLIENT_NAMES = ("UNIFIclientAlias UNIFIclientHostname UNIFIsrcClientAlias UNIFIsrcClientHostname UNIFIdstClientAlias "
-                "UNIFIdstClientHostname UNIFIwifiName UNIFIdstDomain suser UNIFIsettingsChanges UNIFIsettingsEntry").split()
+# Values that somebody can choose: names, settings, descriptions, the message.
+FREE = re.compile("UNIFI(host|site|admin|application|wanIsp|ipsSignature|deviceList|firewallPolicy|dstDomain|settings.*|"
+                  ".*(Name|Alias|[Hh]ostname|Zone|SignalStrength))|suser|app|msg|device(In|Out)boundInterface")
+MARKS = ("PLANTED", "192.0.2.99", "02:00:5e:00:00:99")
+# Key sequences that make one genuine line look like another genuine one. Nothing can tell these
+# apart; the README lists them. open_plants() must find exactly these.
+OPEN = {"UNIFIclientHostname", "UNIFIsrcClientHostname", "UNIFIdstClientHostname",
+        "UNIFIconnectedToDevicePort", "UNIFIlastConnectedToDevicePort"}
+
+
+def keys_of(text):
+    return re.findall(r"(?:^|\s)([A-Za-z][A-Za-z0-9]*)=", text)
+
+
+def expand(pattern):
+    """All texts that a pattern of words, (?:a|b) and (?:a)? can match."""
+    def alternatives(position):
+        done, current = [], [""]
+        while position < len(pattern) and pattern[position] != ")":
+            if pattern.startswith("(?:", position):
+                inner, position = alternatives(position + 3)
+                position += 1
+                if pattern[position:position + 1] == "?":
+                    inner, position = inner + [""], position + 1
+                current = [text + more for text in current for more in inner]
+            elif pattern[position] == "|":
+                done, current, position = done + current, [""], position + 1
+            else:
+                current, position = [text + pattern[position] for text in current], position + 1
+        return done + current, position
+    return alternatives(0)[0]
+
+
+def open_plants(cef):
+    """Sequences that can be planted in one genuine line so that it looks like another genuine line."""
+    kinds = []
+    for block in cef["normalize"]:
+        checks = {key: value for item in block.get("check") or [] for key, value in item.items()}
+        if "_keys" in checks and "_unifi.unifi_event_name" in checks:
+            pattern = parse_helper(checks["_keys"])[1][0][1].strip("^$").replace("[pP]", "p")
+            kinds.append([text.split() for text in expand(pattern)])
+    found = set()
+    for lines in kinds:
+        for line in lines:
+            for other in lines:
+                more = len(other) - len(line)
+                for i, key in enumerate(line, 1) if more > 0 else ():
+                    if FREE.fullmatch(key) and other[:i] == line[:i] and other[i + more:] == line[i:]:
+                        found.add(" ".join(other[i:i + more]))
+    return found
 
 
 def plant(simulator, lines):
-    """Put every key the samples use into every client-chosen name of every kind of event.
+    """Plant known keys in every free value of every kind of line, alone and in sequences.
 
-    Yield (line, field) for each planted value that comes out as a field. Also yield if the
-    event loses its finding or gets no ambiguous-event finding.
+    Yield (line, text) if a planted value becomes a field, or if a line of a listed kind loses its
+    finding or its ambiguous-event finding. Always the same lines: the seed is fixed.
     """
-    kinds = {line.split("|")[5]: line for line in lines if "|Ubiquiti|" in line}
-    keys = sorted({key for line in kinds.values() for key in re.findall(r"\s([A-Za-z0-9]+)=", line)})
-    for line in kinds.values():
+    chance = random.Random(5)
+    layouts = {(line.split("|")[5], *keys_of(line.split("|", 7)[7])): line for line in lines if "|Ubiquiti|" in line}
+    known = sorted({key for layout in layouts for key in layout[1:]})
+    count = 0
+    for (kind, *layout), line in layouts.items():
+        head, tail = line.rsplit("|", 1)
         usual = set(simulator.detect(simulator.decode(line)))
-        for name in CLIENT_NAMES:
-            if f" {name}=" not in line:
-                continue
-            for key in keys:
-                if key.lower().endswith("clienthostname"):
-                    continue  # May be missing; a client that plants it only sets its own name.
-                for planted in (f"{name}=x {key}=PLANTED ", f"{name}=x {key}=PLANTED UNIFIadmin=PLANTED src=192.0.2.99 "):
-                    hostile = line.replace(f"{name}=", planted, 1)
-                    event = simulator.decode(hostile)
-                    del event["event"]["original"]
-                    for path, value in leaves(event):
-                        if "PLANTED" in str(value) or "192.0.2.99" in str(value):
-                            yield hostile, f"{path} is {value!r}"
-                    found = set(simulator.detect(event))
-                    if "ambiguous-event" not in found or len(found) < len(usual) + 1:
-                        yield hostile, f"rules are {sorted(found)}"
+        # What other lines of this kind have and this one lacks, in their order.
+        lacking = [[key for key in other[1:] if key not in layout] for other in layouts if other[0] == kind]
+        for key in filter(FREE.fullmatch, layout):
+            attempts = [[one] for one in known] + [keys for keys in lacking if keys]
+            for _ in range(25):  # A piece of any genuine line, or a random handful.
+                genuine = chance.choice(list(layouts))[1:]
+                start = chance.randrange(len(genuine))
+                attempts.append(list(genuine[start:start + chance.randint(2, 12)]))
+                attempts.append(chance.choices(known, k=chance.randint(2, 6)))
+            for planted in attempts:
+                text = " ".join(f"{one}={MARKS[1] if re.search('Ip$|^src$|^dst$', one) else MARKS[2] if 'Mac' in one else MARKS[0]}"
+                                for one in planted)
+                start = re.search(rf"(?:^|\s){key}=", tail).end()
+                hostile = f"{head}|{tail[:start]}x {text}{' ' if key == 'msg' else ' y '}{tail[start:]}"
+                count += 1
+                event = simulator.decode(hostile)
+                del event["event"]["original"]
+                found = set(simulator.detect(event))
+                tags = event.get("tags") or []
+                if "unifi-ambiguous" not in tags and "unifi-unlisted" not in tags and set(planted) <= OPEN:
+                    continue
+                for path, value in leaves(event):
+                    if any(mark in str(value) for mark in MARKS):
+                        yield hostile, f"{path} is {value!r}"
+                if "unifi-unlisted" not in tags and (
+                        "ambiguous-event" not in found or len(found) < len(usual) + 1):
+                    yield hostile, f"rules are {sorted(found)}"
+    print(f"{count} generated hostile lines")
 
 
 def leaves(event, path=""):
@@ -169,6 +233,8 @@ def check(schema_path=None):
             problems.append(f"sample {label}: {problem}")
         if len(set(matched) - {"ambiguous-event"}) > 1:
             problems.append(f"sample {label}: {len(matched)} findings")
+    if open_plants(cef) != OPEN:
+        problems.append(f"sequences that nothing can tell apart are {sorted(open_plants(cef))}")
     for line, text in plant(simulator, [line for _, line, entry in pairs if "line" not in entry]):
         problems.append(f"planted key: {text} in {line}")
     return problems, len(decoders), len(rules), len(fields), len(pairs), sorted(set(rules) - hit)
