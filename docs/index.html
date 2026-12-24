@@ -215,8 +215,9 @@ grep -E 'analysisd.*(ERROR|CRITICAL|WARNING)' /var/ossec/logs/ossec.log | tail</
       <tr><td>100112</td><td>DNS: content-filter block</td><td class="lvl">3</td></tr>
       <tr><td>100010</td><td>Any other UniFi event, including client connect, disconnect and roam</td><td class="lvl">2</td></tr>
       <tr><td>100110 / 100111</td><td>DNS: any filtering event / ad domain blocked (device syslog)</td><td class="lvl">2</td></tr>
+      <tr><td>100116</td><td>Connection blocked because of an address's reputation (gateway syslog)</td><td class="lvl">2</td></tr>
       <tr><td>100331</td><td>DHCP lease granted (device syslog)</td><td class="lvl">2</td></tr>
-      <tr><td>100330, 100332–100334</td><td>Other DHCP messages, gateway and device debug syslog (decoded, never alerted)</td><td class="lvl">0</td></tr>
+      <tr><td>100330, 100332–100334, 100337, 100338</td><td>Other DHCP messages, gateway and device debug syslog (decoded, never alerted)</td><td class="lvl">0</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -242,6 +243,7 @@ grep -E 'analysisd.*(ERROR|CRITICAL|WARNING)' /var/ossec/logs/ossec.log | tail</
       <tr><td><code>unifi_ambiguous</code></td><td>Marker (event name): the keys do not fit this kind of event, for example because a name looks like log fields. Names and addresses are left empty</td></tr>
       <tr><td><code>unifi_unlisted</code></td><td>Marker (event name): the decoder knows no key order for this kind of event. Addresses, ports, users and risk are left empty</td></tr>
       <tr><td><code>unifi_dns_type</code>, <code>unifi_dns_category</code>, <code>unifi_dns_domain</code></td><td>Gateway DNS filtering (<code>ubiquiti-coredns</code>, device syslog)</td></tr>
+      <tr><td><code>unifi_reputation_result</code></td><td>Blocks by IP reputation (<code>ubiquiti-reputation</code>, gateway syslog)</td></tr>
       <tr><td><code>unifi_dhcp_message</code>, <code>unifi_client_hostname</code></td><td>Gateway DHCP (<code>ubiquiti-dhcp</code>, device syslog)</td></tr>
     </tbody>
   </table></div>

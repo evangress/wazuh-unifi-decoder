@@ -214,6 +214,24 @@ Nov 28 13:45:08 AP-Name 020000000003,U6-Mesh-Pro-8.8.14+20179: hostapd[15676]: w
 # Switch output sent without a syslog timestamp.
 # expect: decoder=ubiquiti-device rule=100333 level=0 fields=unifi_device_mac,unifi_device_firmware,unifi_device_process
 Switch-Name 020000000002,USW_FLEX_MINI-2.1.6.762: INF-DB: Send normal inform to [http://192.0.2.30:8080/inform] aes_gcm 1 Time 6208529
+# live: the gateway blocked an address with a bad reputation, and its own alert script failed.
+# Each block brings three lines; the first holds the addresses, the other two are silenced.
+# expect: decoder=ubiquiti-reputation rule=100116 level=2 fields=unifi_reputation_result,srcip,srcport,dstip,dstport,protocol
+Nov 22 10:48:00 GW-Name ulogd[4711]: IP_REPUTATION_ALERT: command failed [/usr/bin/mca-custom-alert.sh -k event_string -v "EVT_GW_IpReputationAlert" -k msg -v "IPReputationBlock"  -k srcip -v "203.0.113.7" -k dstip -v "198.51.100.1" -k src_port -j "59569" -k dest_port -j "8443" -k protocol -v "tcp"]
+# expect: rule=100337 level=0
+Nov 22 10:48:00 GW-Name ulogd[4711]: error during propagate_results
+# expect: rule=100338 level=0
+Nov 22 10:47:59 GW-Name mca-ctrl[5120]: mca-monitor.mca_control_main(): no input for event or failed to access event payload file
+# expect: decoder=ubiquiti-reputation rule=100116 level=2 fields=unifi_reputation_result,srcip,srcport,dstip,dstport,protocol
+Nov 22 10:48:00 GW-Name ulogd[4711]: IP_REPUTATION_ALERT: command failed [/usr/bin/mca-custom-alert.sh -k event_string -v "EVT_GW_IpReputationAlert" -k msg -v "IPReputationBlock"  -k srcip -v "2001:db8::7" -k dstip -v "192.0.2.50" -k src_port -j "123" -k dest_port -j "60945" -k protocol -v "udp"]
+# Other errors of the same daemons stay with the stock rule.
+# expect: rule=1002 level=2
+Nov 22 10:48:05 GW-Name ulogd[4711]: failed to open the output file
+# expect: rule=1002 level=2
+Nov 22 10:48:06 GW-Name mca-ctrl[5120]: failed to reach the controller
+# A result this repo does not know is decoded, but not called a block.
+# expect: decoder=ubiquiti-reputation rule=1002 level=2 fields=unifi_reputation_result,srcip
+Nov 22 10:48:00 GW-Name ulogd[4711]: IP_REPUTATION_ALERT: command failed [/usr/bin/mca-custom-alert.sh -k event_string -v "EVT_GW_IpReputationAlert" -k msg -v "IPReputationDetect"  -k srcip -v "203.0.113.8" -k dstip -v "198.51.100.1" -k src_port -j "40000" -k dest_port -j "22" -k protocol -v "tcp"]
 # Content-filter burst: 30 blocks for one client within 10 minutes; the 30th raises 100113 (frequency rule).
 # expect: decoder=ubiquiti-coredns rule=100112 level=3
 Nov 22 10:50:01 GW-Name GW-Name coredns[4386]: {"timestamp":"2026-11-22T10:50:01-05:00","unix_milli_timestamp":1795373401000,"type":"contentFilteringBlock","category":"IT_SERVICES","domain":"blocked.example.net","ip":"198.51.100.77","mac":"02:00:00:00:00:0f","src_ip":"198.51.100.77","src_port":10001,"dst_ip":"127.0.0.1","dst_port":1053,"protocol":"udp"}
