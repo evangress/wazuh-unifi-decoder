@@ -8,6 +8,7 @@ wcs/stateless/events/main/docs/fields.csv. Without it the field names are not ch
 """
 import argparse
 import csv
+import json
 import os
 import random
 import re
@@ -71,14 +72,18 @@ def expand(pattern):
 
 def open_plants(cef):
     """Sequences that can be planted in one genuine line so that it looks like another genuine line."""
-    kinds = []
+    head, kinds = "", {}
     for block in cef["normalize"]:
+        for item in block["map"]:
+            if "_own_keys" in item:  # The keys that every line begins with.
+                head = parse_helper(item["_own_keys"])[1][-1][1].strip("^$").replace("(.*)", "")
         checks = {key: value for item in block.get("check") or [] for key, value in item.items()}
-        if "_keys" in checks and "_unifi.unifi_event_name" in checks:
-            pattern = parse_helper(checks["_keys"])[1][0][1].strip("^$").replace("[pP]", "p")
-            kinds.append([text.split() for text in expand(pattern)])
+        if "_own_keys" in checks:
+            pattern = head + parse_helper(checks["_own_keys"])[1][0][1].strip("^$").replace("[pP]", "p")
+            # Two lists for the same kind of event count as one.
+            kinds.setdefault(checks["_unifi.unifi_event_name"], []).extend(text.split() for text in expand(pattern))
     found = set()
-    for lines in kinds:
+    for lines in kinds.values():
         for line in lines:
             for other in lines:
                 more = len(other) - len(line)
@@ -151,6 +156,10 @@ def check(schema_path=None):
             types = {row["Field"]: row["Type"] for row in csv.DictReader(file)}
     used = {}
     for decoder in decoders:
+        # The API of 5.0.0 refuses a decoder over 50,000 bytes. It adds a little of its own.
+        size = len(json.dumps(decoder, separators=(",", ":")).encode())
+        if size > 49000:
+            problems.append(f"{decoder['name']} has {size} bytes, the limit is 49,000")
         definitions = decoder.get("definitions") or {}
         for field, operation, _ in operations(decoder):
             used.setdefault(field, decoder["name"])

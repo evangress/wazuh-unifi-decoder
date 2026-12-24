@@ -138,7 +138,7 @@ These 134 are only stored as `log.syslog.structured_data.<name>`.
 | `unifi_flow_id` | `unifi_link_speed` | `unifi_src_client_alias` |
 | `unifi_src_client_hostname` | `unifi_src_client_model` | `unifi_vpn_name` |
 | `unifi_vpn_server_address` | `unifi_vpn_subnet` | `unifi_vpn_type` |
-| `unifi_flow_start_time` | `unifi_ips_session_id` | |
+| `unifi_flow_start_time` | `unifi_ips_session_id` | `unifi_src_region` |
 
 ### New fields
 

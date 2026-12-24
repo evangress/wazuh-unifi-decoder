@@ -172,7 +172,11 @@ This has a price:
 
 - **A doubtful line loses its good fields too**, for example the address of an attacker. Saving "the part before the
   name" was tried and could be fooled, because the names decide where the parts end.
-- **A UniFi version that writes other keys, or another order, makes ordinary events ambiguous.** Kinds of events that
+- **A UniFi version that writes a new key, or another order, makes ordinary events ambiguous.** They do not vanish: the
+  event is stored with its header fields, category and full line, tagged `unifi-ambiguous`, and gives its usual finding
+  and `ambiguous-event`. But addresses and names are missing until the list is extended, and rules that need them do
+  not fire. This holds for every key that starts with `UNIFI`; any other new key is ignored. It happened with UniFi Network 11.1, which
+  added `UNIFIsrcRegion` to threats from the internet. That key is in the list now. Kinds of events that
   are not in the samples only give header fields. If you see either tag on ordinary events, please open an issue with
   an anonymised line, so that the list can be added.
 

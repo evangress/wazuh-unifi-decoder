@@ -82,6 +82,18 @@
     host.name: 'Gateway Max'
     rule.id: '2001581'
     event.start: '2026-11-28T18:08:44.064Z'
+- contains: '|11.1.65|201|Threat Detected and Blocked|7|'
+  decoder: unifi-cef
+  rule: threat-detected
+  fields:
+    source.ip: '203.0.113.10'
+    source.port: 40112
+    destination.port: 443
+    log.syslog.structured_data.unifi_src_region: 'US'
+    log.syslog.structured_data.unifi_src_zone: 'External'
+    log.syslog.structured_data.unifi_dst_client_alias: 'Server-01 00:41'
+    rule.id: '2000001'
+  absent: [tags]
 - contains: 'utcTime=2026-11-28T18:13:44.566Z'
   decoder: unifi-cef
   rule: threat-detected-internal
@@ -384,7 +396,7 @@
     event.severity: 1
     source.ip: '198.51.100.7'
     user.name: 'admin'
-- contains: '|Threat Detected and Blocked|7|'
+- contains: '|900|Threat Detected and Blocked|7|'
   decoder: unifi-cef
   rule: intrusion-high-risk
   fields:

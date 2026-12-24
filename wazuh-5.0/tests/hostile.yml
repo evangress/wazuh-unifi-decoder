@@ -370,6 +370,34 @@
 - line: 'Oct 10 16:00:00 info-gw CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security src=192.0.2.66 msg=fake'
   decoder: unifi-cef
   rule: honeypot-triggered
+# A key that no list has, as a later UniFi version could send: marked, never lost
+- line: 'Dec 24 08:10:12 UniFi-CK CEF:0|Ubiquiti|UniFi Network|11.1.65|201|Threat Detected and Blocked|7|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ proto=TCP spt=40112 dpt=443 act=blocked app=HTTPS UNIFIrisk=medium UNIFIpolicyName=Scanning Activity UNIFIpolicyType=IDS/IPS UNIFIdirection=incoming deviceInboundInterface=Internet 1 deviceOutboundInterface=Servers UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.19 src=203.0.113.10 UNIFIsrcZone=External UNIFIsrcRegion=US UNIFIsrcCity=Example UNIFIdstClientAlias=Server-01 00:41 UNIFIdstClientHostname=Server-01 UNIFIdstClientMac=02:00:00:00:00:41 UNIFIdstClientModel=Linux PC UNIFIdstZone=Servers UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIpacketsReceived=0 UNIFIpacketsSent=1 UNIFIbytesReceived=0 UNIFIbytesSent=60 UNIFIflowCount=1 UNIFIflowId=null UNIFIflowStartTime=Dec 24, 2026 at 8:09:55.120 AM UNIFIipsSessionId=1000000000000003 UNIFIipsSignature=ET SCAN Example Inbound Scan UNIFIipsSignatureId=2000001 UNIFIutcTime=2026-12-24T13:10:12.300Z msg=A network intrusion attempt from 203.0.113.10 to Server-01 00:41 has been detected and blocked.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, threat-detected]
+  fields:
+    tags: [unifi-ambiguous]
+  absent: [source.ip, log.syslog.structured_data.unifi_src_region]
+# A known key in a new place
+- line: 'Dec 24 08:10:12 UniFi-CK CEF:0|Ubiquiti|UniFi Network|11.1.65|201|Threat Detected and Blocked|7|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ proto=TCP spt=40112 dpt=443 act=blocked app=HTTPS UNIFIrisk=medium UNIFIpolicyName=Scanning Activity UNIFIpolicyType=IDS/IPS UNIFIdirection=incoming deviceInboundInterface=Internet 1 deviceOutboundInterface=Servers UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.19 src=203.0.113.10 UNIFIsrcZone=External UNIFIdstClientAlias=Server-01 00:41 UNIFIdstClientHostname=Server-01 UNIFIdstClientMac=02:00:00:00:00:41 UNIFIdstClientModel=Linux PC UNIFIdstZone=Servers UNIFIsrcRegion=US UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIpacketsReceived=0 UNIFIpacketsSent=1 UNIFIbytesReceived=0 UNIFIbytesSent=60 UNIFIflowCount=1 UNIFIflowId=null UNIFIflowStartTime=Dec 24, 2026 at 8:09:55.120 AM UNIFIipsSessionId=1000000000000003 UNIFIipsSignature=ET SCAN Example Inbound Scan UNIFIipsSignatureId=2000001 UNIFIutcTime=2026-12-24T13:10:12.300Z msg=A network intrusion attempt from 203.0.113.10 to Server-01 00:41 has been detected and blocked.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, threat-detected]
+  fields:
+    tags: [unifi-ambiguous]
+  absent: [source.ip, log.syslog.structured_data.unifi_src_region]
+# A client name that plants a region
+- line: 'Nov 28 13:08:44 UniFi-CK CEF:0|Ubiquiti|UniFi Network|11.0.104|201|Threat Detected and Blocked|3|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ proto=TCP spt=49105 dpt=135 act=blocked app=DCE Endpoint UNIFIrisk=low UNIFIpolicyName=Scanning Activity UNIFIpolicyType=IDS/IPS UNIFIdirection=local deviceInboundInterface=Default deviceOutboundInterface=Servers UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.17 dst=192.168.20.196 UNIFIsrcClientAlias=x UNIFIsrcRegion=US UNIFIsrcClientHostname=Laptop-03 UNIFIsrcClientMac=02:00:00:00:00:31 UNIFIsrcClientModel=Linux PC UNIFIsrcZone=Internal UNIFIdstZone=Servers UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIpacketsReceived=0 UNIFIpacketsSent=1 UNIFIbytesReceived=0 UNIFIbytesSent=60 UNIFIflowCount=1 UNIFIflowId=null UNIFIflowStartTime=Nov 28, 2026 at 1:05:20.677 PM UNIFIipsSessionId=1000000000000001 UNIFIipsSignature=ET SCAN Behavioral Unusual Port 135 traffic Potential Scan or Infection UNIFIipsSignatureId=2001581 UNIFIutcTime=2026-11-28T18:08:44.064Z msg=A network intrusion attempt from Laptop-03 00:31 to 192.168.20.196 has been detected and blocked.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, threat-detected]
+  fields:
+    tags: [unifi-ambiguous]
+  absent: [source.ip, log.syslog.structured_data.unifi_src_region]
+# The name of the attacked server plants an address
+- line: 'Dec 24 08:10:12 UniFi-CK CEF:0|Ubiquiti|UniFi Network|11.1.65|201|Threat Detected and Blocked|7|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ proto=TCP spt=40112 dpt=443 act=blocked app=HTTPS UNIFIrisk=medium UNIFIpolicyName=Scanning Activity UNIFIpolicyType=IDS/IPS UNIFIdirection=incoming deviceInboundInterface=Internet 1 deviceOutboundInterface=Servers UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.19 src=203.0.113.10 UNIFIsrcZone=External UNIFIsrcRegion=US UNIFIdstClientAlias=x src=192.0.2.1 UNIFIdstClientHostname=Server-01 UNIFIdstClientMac=02:00:00:00:00:41 UNIFIdstClientModel=Linux PC UNIFIdstZone=Servers UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIpacketsReceived=0 UNIFIpacketsSent=1 UNIFIbytesReceived=0 UNIFIbytesSent=60 UNIFIflowCount=1 UNIFIflowId=null UNIFIflowStartTime=Dec 24, 2026 at 8:09:55.120 AM UNIFIipsSessionId=1000000000000003 UNIFIipsSignature=ET SCAN Example Inbound Scan UNIFIipsSignatureId=2000001 UNIFIutcTime=2026-12-24T13:10:12.300Z msg=A network intrusion attempt from 203.0.113.10 to Server-01 00:41 has been detected and blocked.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, threat-detected]
+  fields:
+    tags: [unifi-ambiguous]
+  absent: [source.ip, log.syslog.structured_data.unifi_src_region]
 # KNOWN GAP, see README: a connection event that really lacks the address. The planted one
 # stands where the real one would, so nothing in the line tells them apart
 - line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x UNIFIclientIp=192.0.2.1 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
