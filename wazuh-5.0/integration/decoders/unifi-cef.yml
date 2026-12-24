@@ -1,0 +1,466 @@
+# UniFi Network / UniFi OS CEF events ("Integration > System Logging / SIEM").
+#
+# UniFi writes extension values unquoted and with spaces, so each key has its own
+# regular expression that stops at the next "key=" or at the end of the line.
+# Vendor fields are collected in _unifi and stored as one object in
+# log.syslog.structured_data, the schema's free-form home for syslog key/value data.
+name: decoder/unifi-cef/0
+enabled: true
+metadata:
+  title: UniFi CEF event
+  description: CEF events sent by UniFi Network and UniFi OS
+  author: evangress
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+parents:
+  - decoder/unifi/0
+definitions:
+  # Event names (lower case, underscores) that have a rule of their own. The values the
+  # classification below can set are listed too, so that an unknown event whose name
+  # happens to equal one of them is handled once and not also by the fallback rules.
+  named_actions: [wifi_impersonation_detected, new_wifi_client_connected, config_modified, config_created, config_removed, vpn_client_connected, teleport_client_connected, vpn_client_disconnected, teleport_client_disconnected, internet_down, multiple_internet_disconnections, temporary_internet_disconnection, internet_restored, high_latency_detected, packet_loss_detected, device_offline, multiple_devices_offline, multiple_devices_reconnected, device_adopted, device_ready_for_adoption, device_reconnected, ap_meshed, ap_stopped_mesh, device_updated, blocked_by_firewall, intrusion_high_risk, intrusion, threat_detected, threat_detected_internal, firewall_config_changed, honeypot_triggered, wan_failover, firewall_event, admin_access, application_updated]
+check:
+  - event.original: regex_match('(?:^|[\\s:])\\d+\\|Ubiquiti\\|(?:[^|]*\\|){4}\\d+\\|')
+normalize:
+  # CEF header.
+  - map:
+      - observer.product: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){0}([^|]*)\\|')
+      - observer.version: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){1}([^|]*)\\|')
+      - event.code: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){2}([^|]*)\\|')
+      - _unifi.unifi_event_name: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){3}([^|]*)\\|')
+      - _severity: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){4}(\\d+)\\|')
+      - _ext: regex_extract($event.original, '\\|Ubiquiti\\|(?:[^|]*\\|){4}\\d+\\|(.*)$')
+      - event.severity: to_int($_severity)
+      - event.dataset: unifi.cef
+      - event.provider: $observer.product
+      - _action: $_unifi.unifi_event_name
+      - _action: snake_case_keys()
+  # Vendor keys without a common prefix.
+  - map:
+      - _unifi.unifi_2ghz_channel: regex_extract($_ext, '\\bUNIFI2GHzChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_5ghz_channel: regex_extract($_ext, '\\bUNIFI5GHzChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_6ghz_channel: regex_extract($_ext, '\\bUNIFI6GHzChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_rssi: regex_extract($_ext, '\\bUNIFIWiFiRssi=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_access_method: regex_extract($_ext, '\\bUNIFIaccessMethod=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_admin: regex_extract($_ext, '\\bUNIFIadmin=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_attempted_connection_method: regex_extract($_ext, '\\bUNIFIattemptedConnectionMethod=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_attempted_connection_source: regex_extract($_ext, '\\bUNIFIattemptedConnectionSource=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_auth_method: regex_extract($_ext, '\\bUNIFIauthMethod=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_backup_power_device: regex_extract($_ext, '\\bUNIFIbackupPowerDevice=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_bssid: regex_extract($_ext, '\\bUNIFIbssid=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_bytes_received: regex_extract($_ext, '\\bUNIFIbytesReceived=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_bytes_sent: regex_extract($_ext, '\\bUNIFIbytesSent=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_category: regex_extract($_ext, '\\bUNIFIcategory=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cert_expiry_date: regex_extract($_ext, '\\bUNIFIcertExpiryDate=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cert_name: regex_extract($_ext, '\\bUNIFIcertName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_conflict_ip: regex_extract($_ext, '\\bUNIFIconflictIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_conflict_list: regex_extract($_ext, '\\bUNIFIconflictList=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_copied_from_device_mac: regex_extract($_ext, '\\bUNIFIcopiedFromDeviceMAC=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_copied_from_device_name: regex_extract($_ext, '\\bUNIFIcopiedFromDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cta: regex_extract($_ext, '\\bUNIFIcta=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_current_channel: regex_extract($_ext, '\\bUNIFIcurrentChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_detected_by_ap_and_signal_strength: regex_extract($_ext, '\\bUNIFIdetectedByApAndSignalStrength=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_detected_by_qty: regex_extract($_ext, '\\bUNIFIdetectedByQty=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_direction: regex_extract($_ext, '\\bUNIFIdirection=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dns_server_ip: regex_extract($_ext, '\\bUNIFIdnsServerIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_duration: regex_extract($_ext, '\\bUNIFIduration=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_fan_id: regex_extract($_ext, '\\bUNIFIfanId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_firewall_policy: regex_extract($_ext, '\\bUNIFIfirewallPolicy=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_flow_count: regex_extract($_ext, '\\bUNIFIflowCount=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_flow_id: regex_extract($_ext, '\\bUNIFIflowId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_flow_start_time: regex_extract($_ext, '\\bUNIFIflowStartTime=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_host: regex_extract($_ext, '\\bUNIFIhost=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_successful_configuration: regex_extract($_ext, '\\bUNIFIlastSuccessfulConfiguration=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_link_speed: regex_extract($_ext, '\\bUNIFIlinkSpeed=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_packets_received: regex_extract($_ext, '\\bUNIFIpacketsReceived=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_packets_sent: regex_extract($_ext, '\\bUNIFIpacketsSent=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_policy_name: regex_extract($_ext, '\\bUNIFIpolicyName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_policy_type: regex_extract($_ext, '\\bUNIFIpolicyType=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_reference: regex_extract($_ext, '\\bUNIFIreference=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_reported_duration: regex_extract($_ext, '\\bUNIFIreportedDuration=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_risk: regex_extract($_ext, '\\bUNIFIrisk=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_site: regex_extract($_ext, '\\bUNIFIsite=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_sub_category: regex_extract($_ext, '\\bUNIFIsubCategory=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_total_bytes: regex_extract($_ext, '\\bUNIFItotalBytes=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_total_packets: regex_extract($_ext, '\\bUNIFItotalPackets=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_update_trigger: regex_extract($_ext, '\\bUNIFIupdateTrigger=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_usage_down: regex_extract($_ext, '\\bUNIFIusageDown=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_usage_up: regex_extract($_ext, '\\bUNIFIusageUp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_utc_time: regex_extract($_ext, '\\bUNIFIutcTime=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.cnt: regex_extract($_ext, '\\bcnt=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.act: regex_extract($_ext, '\\bact=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFImclag)
+    map:
+      - _unifi.unifi_mclag_bottom_switch_ip: regex_extract($_ext, '\\bUNIFImclagBottomSwitchIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_bottom_switch_mac: regex_extract($_ext, '\\bUNIFImclagBottomSwitchMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_bottom_switch_model: regex_extract($_ext, '\\bUNIFImclagBottomSwitchModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_bottom_switch_name: regex_extract($_ext, '\\bUNIFImclagBottomSwitchName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_bottom_switch_ports: regex_extract($_ext, '\\bUNIFImclagBottomSwitchPorts=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_bottom_switch_version: regex_extract($_ext, '\\bUNIFImclagBottomSwitchVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mclag_group: regex_extract($_ext, '\\bUNIFImclagGroup=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIfailover)
+    map:
+      - _unifi.unifi_failover_cellular_carrier: regex_extract($_ext, '\\bUNIFIfailoverCellularCarrier=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_cellular_limit: regex_extract($_ext, '\\bUNIFIfailoverCellularLimit=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_cellular_sim: regex_extract($_ext, '\\bUNIFIfailoverCellularSim=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_cellular_usage: regex_extract($_ext, '\\bUNIFIfailoverCellularUsage=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_id: regex_extract($_ext, '\\bUNIFIfailoverWanId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_ip: regex_extract($_ext, '\\bUNIFIfailoverWanIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_isp: regex_extract($_ext, '\\bUNIFIfailoverWanIsp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_name: regex_extract($_ext, '\\bUNIFIfailoverWanName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_port: regex_extract($_ext, '\\bUNIFIfailoverWanPort=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_failover_wan_subnet: regex_extract($_ext, '\\bUNIFIfailoverWanSubnet=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIcellular)
+    map:
+      - _unifi.unifi_cellular_carrier: regex_extract($_ext, '\\bUNIFIcellularCarrier=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cellular_limit: regex_extract($_ext, '\\bUNIFIcellularLimit=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cellular_sim: regex_extract($_ext, '\\bUNIFIcellularSim=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_cellular_usage: regex_extract($_ext, '\\bUNIFIcellularUsage=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIcurrentRootBridge)
+    map:
+      - _unifi.unifi_current_root_bridge_device_ip: regex_extract($_ext, '\\bUNIFIcurrentRootBridgeDeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_current_root_bridge_device_mac: regex_extract($_ext, '\\bUNIFIcurrentRootBridgeDeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_current_root_bridge_device_model: regex_extract($_ext, '\\bUNIFIcurrentRootBridgeDeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_current_root_bridge_device_name: regex_extract($_ext, '\\bUNIFIcurrentRootBridgeDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_current_root_bridge_device_version: regex_extract($_ext, '\\bUNIFIcurrentRootBridgeDeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIlastConnectedTo)
+    map:
+      - _unifi.unifi_last_connected_to_device_ip: regex_extract($_ext, '\\bUNIFIlastConnectedToDeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_device_mac: regex_extract($_ext, '\\bUNIFIlastConnectedToDeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_device_model: regex_extract($_ext, '\\bUNIFIlastConnectedToDeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_device_name: regex_extract($_ext, '\\bUNIFIlastConnectedToDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_device_port: regex_extract($_ext, '\\bUNIFIlastConnectedToDevicePort=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_device_version: regex_extract($_ext, '\\bUNIFIlastConnectedToDeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_wifi_band: regex_extract($_ext, '\\bUNIFIlastConnectedToWiFiBand=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_wifi_channel: regex_extract($_ext, '\\bUNIFIlastConnectedToWiFiChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_wifi_channel_width: regex_extract($_ext, '\\bUNIFIlastConnectedToWiFiChannelWidth=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_last_connected_to_wifi_rssi: regex_extract($_ext, '\\bUNIFIlastConnectedToWiFiRssi=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIconnectedTo)
+    map:
+      - _unifi.unifi_connected_to_device_ip: regex_extract($_ext, '\\bUNIFIconnectedToDeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_connected_to_device_mac: regex_extract($_ext, '\\bUNIFIconnectedToDeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_connected_to_device_model: regex_extract($_ext, '\\bUNIFIconnectedToDeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_connected_to_device_name: regex_extract($_ext, '\\bUNIFIconnectedToDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_connected_to_device_port: regex_extract($_ext, '\\bUNIFIconnectedToDevicePort=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_connected_to_device_version: regex_extract($_ext, '\\bUNIFIconnectedToDeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFImeshParent)
+    map:
+      - _unifi.unifi_mesh_parent_device_ip: regex_extract($_ext, '\\bUNIFImeshParentDeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mesh_parent_device_mac: regex_extract($_ext, '\\bUNIFImeshParentDeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mesh_parent_device_model: regex_extract($_ext, '\\bUNIFImeshParentDeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mesh_parent_device_name: regex_extract($_ext, '\\bUNIFImeshParentDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_mesh_parent_device_version: regex_extract($_ext, '\\bUNIFImeshParentDeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIpriorMeshParent)
+    map:
+      - _unifi.unifi_prior_mesh_parent_device_ip: regex_extract($_ext, '\\bUNIFIpriorMeshParentDeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_prior_mesh_parent_device_mac: regex_extract($_ext, '\\bUNIFIpriorMeshParentDeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_prior_mesh_parent_device_model: regex_extract($_ext, '\\bUNIFIpriorMeshParentDeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_prior_mesh_parent_device_name: regex_extract($_ext, '\\bUNIFIpriorMeshParentDeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_prior_mesh_parent_device_version: regex_extract($_ext, '\\bUNIFIpriorMeshParentDeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIsettings)
+    map:
+      - _unifi.unifi_settings_changes: regex_extract($_ext, '\\bUNIFIsettingsChanges=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_settings_entry: regex_extract($_ext, '\\bUNIFIsettingsEntry=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_settings_section: regex_extract($_ext, '\\bUNIFIsettingsSection=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIvpn)
+    map:
+      - _unifi.unifi_vpn_name: regex_extract($_ext, '\\bUNIFIvpnName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_vpn_server_address: regex_extract($_ext, '\\bUNIFIvpnServerAddress=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_vpn_subnet: regex_extract($_ext, '\\bUNIFIvpnSubnet=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_vpn_type: regex_extract($_ext, '\\bUNIFIvpnType=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIwan)
+    map:
+      - _unifi.unifi_wan_id: regex_extract($_ext, '\\bUNIFIwanId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_isp: regex_extract($_ext, '\\bUNIFIwanIsp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_latency: regex_extract($_ext, '\\bUNIFIwanLatency=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_name: regex_extract($_ext, '\\bUNIFIwanName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_port: regex_extract($_ext, '\\bUNIFIwanPort=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_sla: regex_extract($_ext, '\\bUNIFIwanSla=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wan_subnet: regex_extract($_ext, '\\bUNIFIwanSubnet=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIips)
+    map:
+      - _unifi.unifi_ips_session_id: regex_extract($_ext, '\\bUNIFIipsSessionId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_ips_signature: regex_extract($_ext, '\\bUNIFIipsSignature=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_ips_signature_id: regex_extract($_ext, '\\bUNIFIipsSignatureId=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIdst)
+    map:
+      - _unifi.unifi_dst_client_alias: regex_extract($_ext, '\\bUNIFIdstClientAlias=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_client_hostname: regex_extract($_ext, '\\bUNIFIdstClientHostname=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_client_mac: regex_extract($_ext, '\\bUNIFIdstClientMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_client_model: regex_extract($_ext, '\\bUNIFIdstClientModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_domain: regex_extract($_ext, '\\bUNIFIdstDomain=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_region: regex_extract($_ext, '\\bUNIFIdstRegion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_dst_zone: regex_extract($_ext, '\\bUNIFIdstZone=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIsrc)
+    map:
+      - _unifi.unifi_src_client_alias: regex_extract($_ext, '\\bUNIFIsrcClientAlias=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_src_client_hostname: regex_extract($_ext, '\\bUNIFIsrcClientHostname=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_src_client_ip: regex_extract($_ext, '\\bUNIFIsrcClientIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_src_client_mac: regex_extract($_ext, '\\bUNIFIsrcClientMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_src_client_model: regex_extract($_ext, '\\bUNIFIsrcClientModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_src_zone: regex_extract($_ext, '\\bUNIFIsrcZone=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIapplication)
+    map:
+      - _unifi.unifi_application: regex_extract($_ext, '\\bUNIFIapplication=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_application_prior_version: regex_extract($_ext, '\\bUNIFIapplicationPriorVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_application_version: regex_extract($_ext, '\\bUNIFIapplicationVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFInetwork)
+    map:
+      - _unifi.unifi_network_name: regex_extract($_ext, '\\bUNIFInetworkName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_network_subnet: regex_extract($_ext, '\\bUNIFInetworkSubnet=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_network_vlan: regex_extract($_ext, '\\bUNIFInetworkVlan=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIwifi)
+    map:
+      - _unifi.unifi_wifi_airtime_utilization: regex_extract($_ext, '\\bUNIFIwifiAirtimeUtilization=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_band: regex_extract($_ext, '\\bUNIFIwifiBand=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_channel: regex_extract($_ext, '\\bUNIFIwifiChannel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_channel_width: regex_extract($_ext, '\\bUNIFIwifiChannelWidth=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_interference: regex_extract($_ext, '\\bUNIFIwifiInterference=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_wifi_name: regex_extract($_ext, '\\bUNIFIwifiName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIclient)
+    map:
+      - _unifi.unifi_client_alias: regex_extract($_ext, '\\bUNIFIclientAlias=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_client_hostname: regex_extract($_ext, '\\bUNIFIclientHostname=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_client_ip: regex_extract($_ext, '\\bUNIFIclientI[pP]=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_client_mac: regex_extract($_ext, '\\bUNIFIclientMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  - check:
+      - _ext: contains(UNIFIdevice)
+    map:
+      - _unifi.unifi_device_ip: regex_extract($_ext, '\\bUNIFIdeviceIp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_lag_ports: regex_extract($_ext, '\\bUNIFIdeviceLagPorts=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_list: regex_extract($_ext, '\\bUNIFIdeviceList=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_mac: regex_extract($_ext, '\\bUNIFIdeviceMac=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_model: regex_extract($_ext, '\\bUNIFIdeviceModel=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_name: regex_extract($_ext, '\\bUNIFIdeviceName=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_port: regex_extract($_ext, '\\bUNIFIdevicePort=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_port_list: regex_extract($_ext, '\\bUNIFIdevicePortList=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_power_availability: regex_extract($_ext, '\\bUNIFIdevicePowerAvailability=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_power_requirement: regex_extract($_ext, '\\bUNIFIdevicePowerRequirement=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_power_usage: regex_extract($_ext, '\\bUNIFIdevicePowerUsage=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_prior_version: regex_extract($_ext, '\\bUNIFIdevicePriorVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_required_power: regex_extract($_ext, '\\bUNIFIdeviceRequiredPower=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_supplied_power: regex_extract($_ext, '\\bUNIFIdeviceSuppliedPower=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_update_url: regex_extract($_ext, '\\bUNIFIdeviceUpdateUrl=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_update_version: regex_extract($_ext, '\\bUNIFIdeviceUpdateVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _unifi.unifi_device_version: regex_extract($_ext, '\\bUNIFIdeviceVersion=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+  # Standard fields. Where several keys can set one field, the last one wins.
+  - map:
+      - message: $_unifi.unifi_event_name
+      - message: regex_extract($_ext, '\\bmsg=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - event.reason: regex_extract($_ext, '\\breason=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - event.reference: $_unifi.unifi_reference
+      - event.start: parse_date($_unifi.unifi_utc_time, ISO8601Z)
+      - observer.name: $_unifi.unifi_host
+      - source.ip: $_unifi.unifi_client_ip
+      - source.ip: $_unifi.unifi_src_client_ip
+      - source.ip: regex_extract($_ext, '\\bsrc=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _spt: regex_extract($_ext, '\\bspt=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _dpt: regex_extract($_ext, '\\bdpt=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - destination.ip: regex_extract($_ext, '\\bdst=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - source.port: to_int($_spt)
+      - destination.port: to_int($_dpt)
+      - source.mac: $_unifi.unifi_client_mac
+      - source.mac: $_unifi.unifi_src_client_mac
+      - destination.mac: $_unifi.unifi_dst_client_mac
+      - destination.domain: $_unifi.unifi_dst_domain
+      - source.bytes: to_int($_unifi.unifi_bytes_sent)
+      - destination.bytes: to_int($_unifi.unifi_bytes_received)
+      - source.packets: to_int($_unifi.unifi_packets_sent)
+      - destination.packets: to_int($_unifi.unifi_packets_received)
+      - network.bytes: to_int($_unifi.unifi_total_bytes)
+      - network.packets: to_int($_unifi.unifi_total_packets)
+      - _proto: regex_extract($_ext, '\\bproto=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - _proto: lowercase($_proto)
+      - network.transport: $_proto
+      - network.application: regex_extract($_ext, '\\bapp=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - network.name: $_unifi.unifi_network_name
+      - network.vlan.id: $_unifi.unifi_network_vlan
+      - observer.ingress.interface.name: regex_extract($_ext, '\\bdeviceInboundInterface=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - observer.egress.interface.name: regex_extract($_ext, '\\bdeviceOutboundInterface=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - observer.ingress.zone: $_unifi.unifi_src_zone
+      - observer.egress.zone: $_unifi.unifi_dst_zone
+      - rule.name: $_unifi.unifi_firewall_policy
+      - rule.name: $_unifi.unifi_policy_name
+      - rule.category: $_unifi.unifi_policy_type
+      - rule.id: $_unifi.unifi_ips_signature_id
+      - rule.description: $_unifi.unifi_ips_signature
+      - host.name: $_unifi.unifi_device_name
+      - host.ip: $_unifi.unifi_device_ip
+      - host.mac: $_unifi.unifi_device_mac
+      - device.model.name: $_unifi.unifi_device_model
+      - user.name: regex_extract($_ext, '\\bsuser=(\\S.*?)(?:\\s+[A-Za-z][A-Za-z0-9_]*=|\\s*$)')
+      - user.name: $_unifi.unifi_admin
+  - check:
+      - _unifi.unifi_direction: incoming
+    map:
+      - network.direction: inbound
+  - check:
+      - _unifi.unifi_direction: outgoing
+    map:
+      - network.direction: outbound
+  - check:
+      - _unifi.unifi_direction: local
+    map:
+      - network.direction: internal
+  # Classification: the first block that matches sets _class, and _class becomes
+  # event.action. Every rule asks for its own event.action, so an event can never
+  # match two of them. Keep these blocks and the rules in step
+  # (tests/offline_check.py verifies that).
+  # 4.14 rule 100100
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_category: Security
+      - _unifi.unifi_sub_category: starts_with(Intrusion)
+      - _unifi.unifi_risk: high
+    map:
+      - _class: intrusion_high_risk
+  # 4.14 rule 100109
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_event_name: starts_with('Threat Detected')
+      - _unifi.unifi_src_client_alias: exists()
+    map:
+      - _class: threat_detected_internal
+  # 4.14 rule 100105
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_event_name: starts_with('Threat Detected')
+    map:
+      - _class: threat_detected
+  # 4.14 rule 100204
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_event_name: regex_match('^Config (?:Created|Modified|Removed)$')
+      - _unifi.unifi_settings_section: starts_with(Firewall)
+    map:
+      - _class: firewall_config_changed
+  # Events with a name of their own
+  - check:
+      - _class: not_exists()
+      - _action: one_of($named_actions)
+    map:
+      - _class: $_action
+  # 4.14 rule 100101
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_category: Security
+      - _unifi.unifi_sub_category: starts_with(Intrusion)
+    map:
+      - _class: intrusion
+  # 4.14 rule 100102
+  - check:
+      - _class: not_exists()
+      - _action: contains(honeypot)
+    map:
+      - _class: honeypot_triggered
+  # 4.14 rule 100300
+  - check:
+      - _class: not_exists()
+      - _action: contains(failover)
+    map:
+      - _class: wan_failover
+  # 4.14 rule 100103
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_category: Security
+      - _unifi.unifi_sub_category: starts_with(Firewall)
+    map:
+      - _class: firewall_event
+  # 4.14 rule 100200
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_event_name: regex_match('^(?:Admin|Network) Accessed')
+    map:
+      - _class: admin_access
+  # 4.14 rule 100303
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_category: 'Software Updates'
+      - _unifi.unifi_application: exists()
+    map:
+      - _class: application_updated
+  # No specific rule: a tag tells the fallback rules (4.14 rules 100104 and 100390
+  # to 100392) that they may look at the event.
+  - check:
+      - _class: not_exists()
+      - _unifi.unifi_category: Security
+    map:
+      - tags: array_append(unifi-other-security)
+  - check:
+      - _class: not_exists()
+      - tags: not_exists()
+    map:
+      - tags: array_append(unifi-other)
+  - map:
+      - event.action: $_action
+      - event.action: $_class
+  - check:
+      - event.action: one_of(["intrusion_high_risk","intrusion","threat_detected","threat_detected_internal","honeypot_triggered","wifi_impersonation_detected"])
+    map:
+      - event.category: array_append(intrusion_detection, network)
+      - event.type: array_append(info)
+      - event.kind: alert
+  - check:
+      - event.action: one_of(["blocked_by_firewall"])
+    map:
+      - event.category: array_append(network)
+      - event.type: array_append(connection, denied)
+  - check:
+      - event.action: one_of(["admin_access"])
+    map:
+      - event.category: array_append(authentication)
+      - event.type: array_append(start)
+      - event.outcome: success
+  - check:
+      - event.action: one_of(["vpn_client_connected","teleport_client_connected"])
+    map:
+      - event.category: array_append(network, session)
+      - event.type: array_append(start)
+      - event.outcome: success
+  - check:
+      - event.action: one_of(["vpn_client_disconnected","teleport_client_disconnected"])
+    map:
+      - event.category: array_append(network, session)
+      - event.type: array_append(end)
+  - check:
+      - event.action: one_of(["config_modified","firewall_config_changed","device_updated","application_updated"])
+    map:
+      - event.category: array_append(configuration)
+      - event.type: array_append(change)
+  - check:
+      - event.action: one_of(["config_created","device_adopted"])
+    map:
+      - event.category: array_append(configuration)
+      - event.type: array_append(creation)
+  - check:
+      - event.action: one_of(["config_removed"])
+    map:
+      - event.category: array_append(configuration)
+      - event.type: array_append(deletion)
+  - check:
+      - event.category: not_exists()
+    map:
+      - event.category: array_append(network)
+      - event.type: array_append(info)
+  - map:
+      - related.ip: array_append_any($source.ip, $destination.ip, $host.ip)
+      - related.user: array_append_any($user.name)
+      - log.syslog.structured_data: $_unifi

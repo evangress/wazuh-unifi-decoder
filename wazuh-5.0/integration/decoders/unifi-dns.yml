@@ -1,0 +1,56 @@
+# DNS filtering events from the gateway: "coredns[pid]: {json}". Some gateways repeat
+# their host name in the syslog header; the root decoder accepts both forms.
+name: decoder/unifi-dns/0
+enabled: true
+metadata:
+  title: UniFi DNS filtering
+  description: Ad blocking and content filtering events from the UniFi gateway
+  author: evangress
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+parents:
+  - decoder/unifi/0
+check:
+  - event.original: regex_match('\\bcoredns(?:\\[\\d+\\])?:\\s\\{"timestamp"')
+normalize:
+  - map:
+      - _text: regex_extract($event.original, '\\bcoredns(?:\\[\\d+\\])?:\\s(\\{.*\\})\\s*$')
+      - _dns: parse_json($_text)
+      - event.dataset: unifi.dns
+      - event.provider: coredns
+      - process.name: coredns
+      - event.category: array_append(network)
+      - event.type: array_append(info)
+      - event.start: parse_date($_dns.timestamp, ISO8601)
+      - dns.question.name: $_dns.domain
+      - rule.category: $_dns.category
+      - source.ip: $_dns.src_ip
+      - source.port: $_dns.src_port
+      - source.mac: $_dns.mac
+      - destination.ip: $_dns.dst_ip
+      - destination.port: $_dns.dst_port
+      - network.transport: $_dns.protocol
+      - network.protocol: dns
+      - _action: $_dns.type
+      - _action: snake_case_keys()
+      - event.action: $_action
+      - _unifi.unifi_dns_type: $_dns.type
+      - _unifi.unifi_dns_category: $_dns.category
+      - _unifi.unifi_client_ip: $_dns.ip
+      - _unifi.unifi_dns_time: $_dns.timestamp
+      - _unifi.unifi_dns_unix_ms: to_string($_dns.unix_milli_timestamp)
+  - check:
+      - _dns.type: dnsAdBlock
+    map:
+      - event.action: dns_ad_block
+  - check:
+      - _dns.type: contentFilteringBlock
+    map:
+      - event.action: dns_content_filter_block
+  - check:
+      - event.action: one_of(["dns_ad_block","dns_content_filter_block"])
+    map:
+      - event.type: array_append(denied)
+  - map:
+      - related.ip: array_append_any($source.ip)
+      - log.syslog.structured_data: $_unifi

@@ -1,0 +1,32 @@
+# Wrong Wi-Fi password, reported by an access point's hostapd. The device puts its MAC
+# address and firmware where a program name would be. Other access point and switch
+# lines are debug output and are not accepted by the root decoder.
+name: decoder/unifi-wifi-auth/0
+enabled: true
+metadata:
+  title: UniFi Wi-Fi password failure
+  description: Failed WPA handshakes reported by UniFi access points
+  author: evangress
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+parents:
+  - decoder/unifi/0
+check:
+  - event.original: contains(AP-STA-POSSIBLE-PSK-MISMATCH)
+normalize:
+  - map:
+      - event.dataset: unifi.device
+      - event.provider: hostapd
+      - process.name: hostapd
+      - event.action: wifi_password_mismatch
+      - event.category: array_append(authentication, network)
+      - event.type: array_append(start)
+      - event.outcome: failure
+      - message: regex_extract($event.original, '(?:^|\\s)[0-9a-f]{12},[^:\\s]+:\\shostapd(?:\\[\\d+\\])?:\\s(.*)$')
+      - host.name: $observer.hostname
+      - source.mac: regex_extract($event.original, 'AP-STA-POSSIBLE-PSK-MISMATCH ((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})')
+      - observer.ingress.interface.name: regex_extract($event.original, ':\\s(\\S+):\\sAP-STA-POSSIBLE-PSK-MISMATCH')
+      - _unifi.unifi_device_mac: regex_extract($event.original, '(?:^|\\s)([0-9a-f]{12}),[^:\\s]+:\\shostapd')
+      - _unifi.unifi_device_firmware: regex_extract($event.original, '(?:^|\\s)[0-9a-f]{12},([^:\\s]+):\\shostapd')
+      - _unifi.unifi_device_process: hostapd
+      - log.syslog.structured_data: $_unifi

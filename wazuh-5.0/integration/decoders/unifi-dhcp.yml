@@ -1,0 +1,30 @@
+# DHCP messages from the gateway's dnsmasq.
+name: decoder/unifi-dhcp/0
+enabled: true
+metadata:
+  title: UniFi DHCP
+  description: DHCP messages from the UniFi gateway
+  author: evangress
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+parents:
+  - decoder/unifi/0
+check:
+  - event.original: regex_match('\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(')
+normalize:
+  - map:
+      - event.dataset: unifi.dhcp
+      - event.provider: dnsmasq-dhcp
+      - process.name: dnsmasq-dhcp
+      - event.category: array_append(network)
+      - event.type: array_append(info)
+      - network.protocol: dhcp
+      - message: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\s(.*)$')
+      - _unifi.unifi_dhcp_message: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\s(DHCP[A-Z]+)\\(')
+      - event.action: lowercase($_unifi.unifi_dhcp_message)
+      - observer.ingress.interface.name: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(([^)]*)\\)')
+      - source.ip: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\([^)]*\\) (\\d+\\.\\d+\\.\\d+\\.\\d+) ')
+      - source.mac: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\([^)]*\\) (?:\\S+ )?((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})\\b')
+      - _unifi.unifi_client_hostname: regex_extract($event.original, '\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\([^)]*\\) \\S+ (?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2} (\\S+)')
+      - related.ip: array_append_any($source.ip)
+      - log.syslog.structured_data: $_unifi
