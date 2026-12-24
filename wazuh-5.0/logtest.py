@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send samples/events.log through Wazuh 5.0's /logtest and check it against tests/expected.yml.
 
-UNTESTED DRAFT: written from the 5.0.0 documentation and source, never run against a server.
+Tested in a lab with Wazuh 5.0.0, not in production.
 
 Load the integration first (load.py). The password comes from WAZUH_INDEXER_PASSWORD.
 """

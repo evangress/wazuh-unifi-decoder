@@ -41,6 +41,7 @@ class Fake:
                                  "index_discarded_events": False} for space in self.spaces}
         self.writes, self.busy, self.stale = [], 0, False
         self.space_of = {}
+        self.detectors = {"std": {"name": "unifi-custom", "source": "standard"}}
 
     def handle(self, method, path, body):
         if path.endswith("/_refresh"):
@@ -48,6 +49,13 @@ class Fake:
         match = re.fullmatch(r"/wazuh-threatintel-(\w+)/_search", path)
         if match:
             return 200, self.search(match[1], body)
+        if path == load.DETECTORS + "/_search":
+            return 200, {"hits": {"hits": [{"_id": i, "_source": d} for i, d in self.detectors.items()]}}
+        if path.startswith(load.DETECTORS):
+            self.writes.append(f"{method} {path}")
+            new = path.removeprefix(load.DETECTORS + "/") if method == "PUT" else str(uuid.uuid4())
+            self.detectors[new] = {**body, "source": "custom"}
+            return 201, {"_id": new}
         path = path.removeprefix(unifi5.API)
         if method != "GET" and path != "/logtest":
             if self.busy:
@@ -282,6 +290,34 @@ class ToolTest(unittest.TestCase):
         root = next(d for d in self.fake.spaces["draft"]["decoders"].values() if d["name"] == "decoder/unifi/0")
         self.assertEqual(root["parents"], ["decoder/site/0"])
         self.assertLess(list(root).index("parents"), list(root).index("check"))
+
+    def test_back_to_root_drops_the_parent(self):
+        self.fake.spaces["draft"]["decoders"]["r"] = {"id": "r", "name": "decoder/site/0", "metadata": {"title": "r"}}
+        self.fake.policies["draft"]["root_decoder"] = "r"
+        self.assertEqual(self.run_tool(load, "--draft-only", "--parent-decoder", "decoder/site/0")[0], 0)
+        self.fake.policies["draft"]["root_decoder"] = None
+        status, out = self.run_tool(load, "--draft-only")
+        self.assertEqual(status, 0, out)
+        self.assertIn("update decoder/unifi/0", out)
+
+    def test_detector(self):
+        with self.assertRaises(SystemExit):
+            self.run_tool(load, "--create-detector")
+        status, out = self.run_tool(load, "--promote-custom", "--create-detector", "--interval", "2")
+        self.assertEqual((status, len(self.fake.detectors)), (0, 2), out)
+        detector = next(d for d in self.fake.detectors.values() if d["source"] == "custom")
+        source = detector["inputs"][0]["detector_input"]
+        self.assertEqual({r["id"] for r in source["custom_rules"]}, set(self.fake.spaces["custom"]["rules"]))
+        self.assertEqual((source["indices"], detector["schedule"]["period"]["interval"]),
+                         (["wazuh-events-v5-network-activity"], 2))
+        source["custom_rules"].pop()
+        detector["enabled"] = False
+        for expected in ("update detector", "unchanged detector"):
+            status, out = self.run_tool(load, "--promote-custom", "--create-detector")
+            self.assertEqual((status, len(self.fake.detectors)), (0, 2), out)
+            self.assertIn(expected, out)
+        detector = next(d for d in self.fake.detectors.values() if d["source"] == "custom")
+        self.assertFalse(detector["enabled"], "a setting of the user was changed")
 
     def test_name_taken(self):
         self.fake.spaces["draft"]["decoders"]["d"] = {"id": "d", "name": "decoder/unifi-dns/0",

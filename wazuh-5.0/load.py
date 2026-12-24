@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """Load the UniFi integration into Wazuh 5.0: draft space, then test space.
 
-UNTESTED DRAFT: written from the 5.0.0 documentation and source, never run against a server.
+Tested in a lab with Wazuh 5.0.0, not in production.
 
 The password comes from the environment variable WAZUH_INDEXER_PASSWORD. Running the script
 again updates what changed and creates nothing twice. Nothing reaches the custom space, where
-real events are processed, unless you pass --promote-custom.
+real events are processed, unless you pass --promote-custom. Rules there only give findings when a
+detector runs them; --create-detector makes one.
 """
 import argparse
 import sys
 
 from unifi5 import API, INDEX, Client, Error, add_connection_arguments, read_content
+
+
+DETECTORS = "/_plugins/_security_analytics/detectors"
+DETECTOR_NAME = "unifi-custom"
+DETECTOR_RULE_LIMIT = 50  # Of Wazuh 5.0.0, for detectors that users create.
 
 
 def same(wanted, stored):
@@ -43,7 +49,7 @@ class Loader:
         self.say(("would " if self.dry_run else "") + text)
         if self.dry_run:
             return None
-        return self.client.call(method, API + path, body).get("message")
+        return self.client.call(method, path if path.startswith("/_plugins/") else API + path, body).get("message")
 
     def refresh(self):
         # Searches only see documents written before the last index refresh.
@@ -54,7 +60,8 @@ class Loader:
         if stored is None:
             return self.write("POST", f"/{kind}", {"integration": integration_id, "resource": resource},
                               f"create {label}")
-        if same(resource, stored):
+        # A leftover "parents" matters: the root decoder must not have one.
+        if same(resource, stored) and ("parents" in resource or not stored.get("parents")):
             self.say(f"unchanged {label}")
         else:
             self.write("PUT", f"/{kind}/{stored['id']}", {"resource": resource}, f"update {label}")
@@ -181,6 +188,40 @@ class Loader:
                 if attempt == 2 or "Refresh the promotion preview" not in str(error):
                     raise
 
+    def sync_detector(self, integration, rules, minutes):
+        """Create the detector that runs our rules on live events, or give an existing one our rules."""
+        title, category = integration["metadata"]["title"], integration["category"]
+        self.refresh()
+        mine = self.client.find_integration("custom", title) or {}
+        titles = {rule["metadata"]["title"] for rule in rules.values()}
+        ids = sorted(rule["id"] for rule in self.client.find("rules", "custom", "document.metadata.title", list(titles))
+                     if rule["id"] in (mine.get("rules") or []))
+        if len(ids) != len(titles):
+            raise Error(f"the custom space holds {len(ids)} of our {len(titles)} rules; run with --promote-custom")
+        if len(ids) > DETECTOR_RULE_LIMIT:
+            raise Error(f"{len(ids)} rules are too many for one detector (at most {DETECTOR_RULE_LIMIT})")
+        found = self.client.call("POST", DETECTORS + "/_search", {"size": 1000, "query": {"match_all": {}}})
+        ours = [hit for hit in found["hits"]["hits"]
+                if hit["_source"]["name"] == DETECTOR_NAME and hit["_source"].get("source") != "standard"]
+        if len(ours) > 1:
+            raise Error(f"there are {len(ours)} detectors called {DETECTOR_NAME}")
+        if ours:
+            detector = ours[0]["_source"]
+            source = detector["inputs"][0]["detector_input"]
+            if sorted(rule["id"] for rule in source["custom_rules"]) == ids:
+                self.say(f"unchanged detector {DETECTOR_NAME}")
+                return
+            source["custom_rules"] = [{"id": rule_id} for rule_id in ids]
+            self.write("PUT", f"{DETECTORS}/{ours[0]['_id']}", detector, f"update detector {DETECTOR_NAME}")
+            return
+        self.write("POST", DETECTORS, {
+            "type": "detector", "name": DETECTOR_NAME, "detector_type": title, "enabled": True,
+            "schedule": {"period": {"interval": minutes, "unit": "MINUTES"}},
+            "inputs": [{"detector_input": {"description": "UniFi rules", "indices": [f"wazuh-events-v5-{category}"],
+                                           "custom_rules": [{"id": rule_id} for rule_id in ids],
+                                           "pre_packaged_rules": []}}],
+            "triggers": []}, f"create detector {DETECTOR_NAME}")
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("\n", 2)[2],
@@ -194,16 +235,27 @@ def main(argv=None):
                         help="promote even if the space holds changes that are not part of this integration")
     parser.add_argument("--parent-decoder", metavar="NAME",
                         help="put the UniFi decoders below this decoder instead of making them the root")
+    parser.add_argument("--create-detector", action="store_true",
+                        help="with --promote-custom: create the detector that turns matches into findings")
+    parser.add_argument("--interval", type=int, default=1, metavar="MINUTES",
+                        help="how often a new detector runs (default 1)")
     args = parser.parse_args(argv)
     if args.promote_custom and (args.draft_only or args.dry_run):
         parser.error("--promote-custom cannot be combined with --draft-only or --dry-run")
+    if args.create_detector and not args.promote_custom:
+        parser.error("--create-detector needs --promote-custom")
+    if args.interval < 1:
+        parser.error("--interval must be at least 1")
     try:
+        content = read_content()
         loader = Loader(Client(args), args.dry_run)
-        ids = loader.sync_draft(*read_content(), parent=args.parent_decoder)
+        ids = loader.sync_draft(*content, parent=args.parent_decoder)
         if not (args.dry_run or args.draft_only):
             loader.promote("draft", ids, args.include_other_changes)
             if args.promote_custom:
                 loader.promote("test", ids, args.include_other_changes)
+            if args.create_detector:
+                loader.sync_detector(content[0], content[2], args.interval)
     except Error as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

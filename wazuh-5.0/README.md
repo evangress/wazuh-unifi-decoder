@@ -1,7 +1,7 @@
-# UniFi decoders and rules for Wazuh 5.0 (untested draft)
+# UniFi decoders and rules for Wazuh 5.0 (lab-tested draft)
 
-> **This has never run on a Wazuh 5.0 server.** It was written from the documentation and source code of
-> Wazuh 5.0.0 and checked only with the offline tests below. Use it in a lab, not in production.
+> **Tested only in a lab**, with the stock Wazuh 5.0.0 containers, the anonymised samples of this repository and
+> generated lines. It has not seen a live UniFi network on 5.0. Do not use it in production yet.
 >
 > On Wazuh 4.14, use [`ubiquiti_decoders.xml`](../README.md) and the separate rules repository. Nothing in
 > this folder works there, and nothing here changes them.
@@ -33,8 +33,16 @@ python3 logtest.py --url https://indexer.example.com:9200 --ca root-ca.pem
 spaces. When the results are good, this promotes test to **custom**, where live events are processed:
 
 ```bash
-python3 load.py --url https://indexer.example.com:9200 --ca root-ca.pem --promote-custom
+python3 load.py --url https://indexer.example.com:9200 --ca root-ca.pem --promote-custom --create-detector
 ```
+
+**`--create-detector` is needed for findings.** Wazuh 5.0.0 creates detectors for its own rules only. Without one,
+UniFi events are stored but no rule ever runs on them. The option creates a detector called `unifi-custom` that runs
+every minute (`--interval` changes this), or gives an existing one the current rules. Events stored before the detector
+exists are not checked afterwards.
+
+New content reaches the manager with a delay. In our lab it took one to two minutes. Lines that arrive earlier and
+have no decoder are not stored at all.
 
 Good to know:
 
@@ -44,10 +52,16 @@ Good to know:
   the script stops and lists them. `--include-other-changes` promotes them too.
 - A space has one root decoder. If yours has none, `decoder/unifi/0` becomes the root. If it already has one,
   the script stops. Then use `--parent-decoder decoder/your-root/0` to put the UniFi decoders below it.
+- Rules are recognised by their title. If a title changes in these files, the script creates a new rule and names the
+  old one in a note; delete the old one yourself.
+- After a change to a rule's level, findings can show the old level until the indexer restarts (seen in 5.0.0). The
+  match itself uses the new rule at once.
+- Wazuh allows 50 rules in a detector of your own, and 10 such detectors. This integration uses 40 rules and one
+  detector.
 - Changes you made to these decoders and rules in the dashboard are overwritten by the next run.
 - The certificate is always verified, unless you pass `--insecure`.
 
-To remove the integration, delete its rules, decoders and the integration itself in the draft space in the
+To remove the integration, delete the detector `unifi-custom`, then its rules, decoders and the integration itself in the draft space in the
 dashboard, then promote.
 
 ## Get the logs in
@@ -82,6 +96,7 @@ input(type="imudp" port="514" ruleset="unifi")
 ```
 
 Leave out the `module` line if your rsyslog already loads `imudp`. Check with `rsyslogd -N1` and restart rsyslog.
+rsyslog writes a tab inside a message as `#011`. None of the decoders depends on a tab.
 Allow UDP port 514 in the firewall only from your UniFi devices, and set up logrotate for the file.
 
 **2. Agent.** Add this to the agent's `ossec.conf` and restart the agent:
@@ -165,5 +180,5 @@ name, setting and message of the samples. It fails if a planted value becomes a 
 more look-alikes than those named above. This takes about half a minute.
 `fields.csv` is part of Wazuh's `wazuh-indexer-plugins` repository, in `wcs/stateless/events/main/docs/`.
 
-Both follow the documentation. They find mistakes in these files, but they cannot show that Wazuh 5.0 behaves
-as documented.
+In the lab, `/logtest`, the simulator and live events gave the same decoder, fields and findings for all samples. For
+600 of the generated hostile lines, the simulator and `/logtest` agreed on every field.
