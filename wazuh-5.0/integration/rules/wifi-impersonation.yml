@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100106.
+metadata:
+  title: "UniFi: Rogue AP impersonating SSID {{ log.syslog.structured_data.unifi_wifi_name }} (BSSID {{ log.syslog.structured_data.unifi_bssid }}, channel {{ log.syslog.structured_data.unifi_wifi_channel }}), seen by {{ log.syslog.structured_data.unifi_detected_by_ap_and_signal_strength }}"
+  author: evangress
+  description: 'An unknown access point broadcasts one of your network names.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: wifi_impersonation_detected
+  condition: selection
+tags:
+  - unifi.wireless

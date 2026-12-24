@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100102.
+metadata:
+  title: "UniFi: Honeypot triggered by {{ log.syslog.structured_data.unifi_client_alias }} on {{ host.name }}"
+  author: evangress
+  description: 'A client contacted the honeypot address. Nothing legitimate should.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: honeypot_triggered
+  condition: selection
+tags:
+  - unifi.ids

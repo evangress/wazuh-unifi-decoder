@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100312.
+metadata:
+  title: "UniFi: {{ log.syslog.structured_data.unifi_wan_id }} ({{ log.syslog.structured_data.unifi_wan_isp }}) briefly disconnected for {{ log.syslog.structured_data.unifi_reported_duration }}"
+  author: evangress
+  description: 'A short internet outage that is already over.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: medium
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: temporary_internet_disconnection
+  condition: selection
+tags:
+  - unifi.availability

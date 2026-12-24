@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100320.
+metadata:
+  title: "UniFi: {{ user.name }} adopted {{ host.name }} ({{ log.syslog.structured_data.unifi_device_model }}, {{ log.syslog.structured_data.unifi_device_mac }})"
+  author: evangress
+  description: 'A device was added to the UniFi network.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: device_adopted
+  condition: selection
+tags:
+  - unifi.config_changed

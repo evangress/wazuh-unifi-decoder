@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100311.
+metadata:
+  title: "UniFi: {{ log.syslog.structured_data.unifi_wan_id }} ({{ log.syslog.structured_data.unifi_wan_isp }}) went down {{ log.syslog.structured_data.cnt }} times in 24h, reported duration {{ log.syslog.structured_data.unifi_reported_duration }}"
+  author: evangress
+  description: 'An internet connection went down several times in a day. UniFi does the counting.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: multiple_internet_disconnections
+  condition: selection
+tags:
+  - unifi.availability

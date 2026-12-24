@@ -1,0 +1,22 @@
+# Replaces 4.14 rule 100206.
+metadata:
+  title: "UniFi: {{ user.name }} disconnected from VPN {{ log.syslog.structured_data.unifi_vpn_name }} after {{ log.syslog.structured_data.unifi_duration }}"
+  author: evangress
+  description: 'A VPN or Teleport client disconnected.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: informational
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action:
+      - vpn_client_disconnected
+      - teleport_client_disconnected
+  condition: selection
+tags:
+  - unifi.vpn

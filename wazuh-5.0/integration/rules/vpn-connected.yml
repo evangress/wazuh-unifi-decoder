@@ -1,0 +1,22 @@
+# Replaces 4.14 rule 100205.
+metadata:
+  title: "UniFi: {{ user.name }} connected to VPN {{ log.syslog.structured_data.unifi_vpn_name }} ({{ log.syslog.structured_data.unifi_vpn_type }}) from {{ source.ip }}"
+  author: evangress
+  description: 'A VPN or Teleport client connected.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action:
+      - vpn_client_connected
+      - teleport_client_connected
+  condition: selection
+tags:
+  - unifi.vpn

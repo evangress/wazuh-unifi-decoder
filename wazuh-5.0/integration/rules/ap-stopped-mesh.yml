@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100307.
+metadata:
+  title: "UniFi: {{ host.name }} stopped meshing to {{ log.syslog.structured_data.unifi_prior_mesh_parent_device_name }}"
+  author: evangress
+  description: 'An access point no longer uses a wireless uplink.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: ap_stopped_mesh
+  condition: selection
+tags:
+  - unifi.availability

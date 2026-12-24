@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100200.
+metadata:
+  title: "UniFi: {{ user.name }} accessed UniFi via {{ log.syslog.structured_data.unifi_access_method }} from {{ source.ip }}"
+  author: evangress
+  description: 'Someone signed in to or opened the UniFi application.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: admin_access
+  condition: selection
+tags:
+  - unifi.authentication_success

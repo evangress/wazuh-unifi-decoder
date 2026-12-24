@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100313.
+metadata:
+  title: "UniFi: Internet restored on {{ log.syslog.structured_data.unifi_wan_id }} ({{ log.syslog.structured_data.unifi_wan_isp }}) after {{ log.syslog.structured_data.unifi_reported_duration }}"
+  author: evangress
+  description: 'An internet connection is back.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: internet_restored
+  condition: selection
+tags:
+  - unifi.availability

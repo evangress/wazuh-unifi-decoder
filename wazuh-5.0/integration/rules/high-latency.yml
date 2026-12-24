@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100314.
+metadata:
+  title: "UniFi: High latency on {{ log.syslog.structured_data.unifi_wan_id }} ({{ log.syslog.structured_data.unifi_wan_isp }}): {{ log.syslog.structured_data.unifi_wan_latency }} ms"
+  author: evangress
+  description: 'An internet connection is slow to answer.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: high_latency_detected
+  condition: selection
+tags:
+  - unifi.availability

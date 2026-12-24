@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100310.
+metadata:
+  title: "UniFi: Internet down on {{ log.syslog.structured_data.unifi_wan_id }} ({{ log.syslog.structured_data.unifi_wan_isp }}, port {{ log.syslog.structured_data.unifi_wan_port }})"
+  author: evangress
+  description: 'An internet connection is down.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: internet_down
+  condition: selection
+tags:
+  - unifi.availability

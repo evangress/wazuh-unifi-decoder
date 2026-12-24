@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100204.
+metadata:
+  title: "UniFi: Firewall policy '{{ log.syslog.structured_data.unifi_settings_entry }}' changed by {{ user.name }} from {{ source.ip }} ({{ log.syslog.structured_data.unifi_event_name }})"
+  author: evangress
+  description: 'A firewall setting was created, changed or removed.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: medium
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: firewall_config_changed
+  condition: selection
+tags:
+  - unifi.config_changed

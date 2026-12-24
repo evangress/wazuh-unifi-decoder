@@ -1,0 +1,22 @@
+# Replaces 4.14 rule 100392.
+metadata:
+  title: "UniFi: Severity 4 to 6 event - {{ log.syslog.structured_data.unifi_event_name }}"
+  author: evangress
+  description: 'Severity 4 to 6, no specific rule for the event, and not a Security event.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    tags: unifi-other
+    event.severity|gte: 4
+    event.severity|lte: 6
+  condition: selection
+tags:
+  - unifi.severity

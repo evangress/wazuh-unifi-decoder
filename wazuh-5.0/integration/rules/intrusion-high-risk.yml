@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100100.
+metadata:
+  title: "UniFi: Intrusion attempt, high risk - {{ log.syslog.structured_data.unifi_event_name }}"
+  author: evangress
+  description: 'A high-risk intrusion event in the Security category.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: intrusion_high_risk
+  condition: selection
+tags:
+  - unifi.ids

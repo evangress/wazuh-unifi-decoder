@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100302.
+metadata:
+  title: "UniFi: {{ host.name }} updated from {{ log.syslog.structured_data.unifi_device_prior_version }} to {{ log.syslog.structured_data.unifi_device_version }} ({{ log.syslog.structured_data.unifi_update_trigger }})"
+  author: evangress
+  description: 'A device got new firmware.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: device_updated
+  condition: selection
+tags:
+  - unifi.config_changed

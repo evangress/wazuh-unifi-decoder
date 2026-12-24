@@ -1,0 +1,21 @@
+# Replaces 4.14 rule 100104.
+metadata:
+  title: "UniFi: Security event - {{ log.syslog.structured_data.unifi_event_name }}"
+  author: evangress
+  description: 'A Security event that no other rule covers, with a severity below 7. From 7 up, the severity rules take it.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: medium
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    tags: unifi-other-security
+    event.severity|lt: 7
+  condition: selection
+tags:
+  - unifi.security

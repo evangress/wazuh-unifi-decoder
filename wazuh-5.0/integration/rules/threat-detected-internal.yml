@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100109.
+metadata:
+  title: "UniFi: Intrusion attempt from internal client {{ log.syslog.structured_data.unifi_src_client_alias }} to {{ destination.ip }}:{{ destination.port }} - {{ log.syslog.structured_data.unifi_ips_signature }}"
+  author: evangress
+  description: 'IDS/IPS detection where one of your own clients is the source.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: high
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: threat_detected_internal
+  condition: selection
+tags:
+  - unifi.ids

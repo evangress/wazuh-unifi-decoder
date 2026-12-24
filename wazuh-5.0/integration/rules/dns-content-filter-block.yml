@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100112.
+metadata:
+  title: "UniFi: DNS content filter blocked {{ dns.question.name }} ({{ log.syslog.structured_data.unifi_dns_category }}) for {{ source.ip }}"
+  author: evangress
+  description: 'The gateway blocked a domain because of its category.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: informational
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: dns_content_filter_block
+  condition: selection
+tags:
+  - unifi.dns

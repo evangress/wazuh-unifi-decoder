@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100203.
+metadata:
+  title: "UniFi: {{ user.name }} removed {{ log.syslog.structured_data.unifi_settings_section }} '{{ log.syslog.structured_data.unifi_settings_entry }}'"
+  author: evangress
+  description: 'A configuration entry was removed. Firewall entries have their own rule.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: config_removed
+  condition: selection
+tags:
+  - unifi.config_changed

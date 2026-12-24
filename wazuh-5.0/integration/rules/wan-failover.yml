@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100300.
+metadata:
+  title: "UniFi: WAN failover - {{ log.syslog.structured_data.unifi_event_name }}"
+  author: evangress
+  description: 'Any event whose name contains "failover".'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: medium
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: wan_failover
+  condition: selection
+tags:
+  - unifi.availability

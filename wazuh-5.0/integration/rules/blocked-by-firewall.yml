@@ -1,0 +1,20 @@
+# Replaces 4.14 rule 100107.
+metadata:
+  title: "UniFi: Firewall blocked {{ log.syslog.structured_data.unifi_src_client_alias }} ({{ source.ip }}) to {{ destination.ip }}:{{ destination.port }} by {{ log.syslog.structured_data.unifi_firewall_policy }}"
+  author: evangress
+  description: 'A firewall policy blocked a connection.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: low
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    event.action: blocked_by_firewall
+  condition: selection
+tags:
+  - unifi.firewall
