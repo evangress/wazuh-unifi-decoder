@@ -1,0 +1,20 @@
+# New in 5.0. Matches in addition to the rule for the event itself.
+metadata:
+  title: "UniFi: event {{ event.code }} holds a name that looks like log fields"
+  author: evangress
+  description: 'A client, network or device name in this event contains text that reads like further log fields, or the fields are in an unknown order. Either someone chose such a name to plant false values, or this UniFi version writes the event differently. The doubtful fields were left out; read event.original.'
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+enabled: true
+status: experimental
+level: medium
+logsource:
+  product: unifi
+  category: network-activity
+detection:
+  selection:
+    wazuh.integration.name: unifi
+    tags: unifi-ambiguous
+  condition: selection
+tags:
+  - unifi.ambiguous

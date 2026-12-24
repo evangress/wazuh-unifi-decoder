@@ -11,7 +11,7 @@ metadata:
 parents:
   - decoder/unifi/0
 check:
-  - event.original: regex_match('\\bcoredns(?:\\[\\d+\\])?:\\s\\{"timestamp"')
+  - event.original: regex_match('^(?:[^|{(]*[\\s:])?coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"')
 normalize:
   - map:
       - _text: regex_extract($event.original, '\\bcoredns(?:\\[\\d+\\])?:\\s(\\{.*\\})\\s*$')

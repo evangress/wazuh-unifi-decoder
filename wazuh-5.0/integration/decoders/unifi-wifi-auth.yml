@@ -12,7 +12,7 @@ metadata:
 parents:
   - decoder/unifi/0
 check:
-  - event.original: contains(AP-STA-POSSIBLE-PSK-MISMATCH)
+  - event.original: regex_match('^(?:[^|{(]*\\s)?[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH')
 normalize:
   - map:
       - event.dataset: unifi.device

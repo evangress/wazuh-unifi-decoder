@@ -1,0 +1,164 @@
+# Generated lines with hostile names, made from samples/events.log with documentation addresses.
+# Read by logtest.py and offline_check.py. Like expected.yml, but each entry holds its line;
+#   rules   all rules that must match
+#   absent  fields that must not be filled
+
+# Client name with foreign keys, in an event without a rule of its own
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x src=192.0.2.1 UNIFIadmin=root UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: [ambiguous-event]
+  fields:
+    event.code: '400'
+    log.syslog.structured_data.unifi_host: 'Cloud Key+'
+  absent:
+    - source.ip
+    - source.mac
+    - user.name
+    - log.syslog.structured_data.unifi_admin
+    - log.syslog.structured_data.unifi_client_ip
+# The same key planted twice: the copy of an expected key
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x UNIFIclientIp=192.0.2.1 UNIFIclientMac=02:00:5e:00:00:99 UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: [ambiguous-event]
+  absent:
+    - source.ip
+    - source.mac
+# Key at the very start of a name is not a key: no space in front of it
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=src=192.0.2.1 UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: []
+  fields:
+    source.ip: '192.168.1.232'
+    log.syslog.structured_data.unifi_client_hostname: 'src=192.0.2.1'
+  absent:
+    - user.name
+# Unknown words with an equals sign do no harm
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x foo=bar UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: []
+  fields:
+    source.ip: '192.168.1.232'
+# The finding of the event itself must survive a hostile name
+- line: 'Nov 22 16:15:53 UniFi-CK CEF:0|Ubiquiti|UniFi Network|11.0.103|412|New WiFi Client Connected|3|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.14 UNIFIclientAlias=Plug-02 00:30 UNIFIclientHostname=x UNIFIrisk=high src=192.0.2.1 UNIFIclientIp=192.168.1.157 UNIFIclientMac=02:00:00:00:00:30 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-36 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-11-22T21:15:53.509Z msg=New client Plug-02 00:30 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -36 dBm. IP: 192.168.1.157'
+  decoder: unifi-cef
+  rules: [ambiguous-event, new-wifi-client]
+  fields:
+    event.action: 'new_wifi_client_connected'
+  absent:
+    - source.ip
+    - log.syslog.structured_data.unifi_risk
+# Planted IP address that appears only once, because this event carries none
+- line: 'Oct 10 16:05:13 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.10 UNIFIclientAlias=Laptop-01 00:07 UNIFIclientHostname=x UNIFIclientIp=192.0.2.1 UNIFIclientMac=02:00:00:00:00:07 UNIFIutcTime=2026-10-10T20:05:13.096Z msg=Honeypot triggered by Laptop-01 00:07.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, honeypot-triggered]
+  fields:
+    event.action: 'honeypot_triggered'
+    source.mac: '02:00:00:00:00:07'
+    host.name: 'Gateway Max'
+  absent:
+    - source.ip
+    - log.syslog.structured_data.unifi_client_ip
+# The same through the alias, which UniFi derives from the client host name
+- line: 'Oct 10 16:05:13 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.10 UNIFIclientAlias=x UNIFIclientIp=192.0.2.1 00:07 UNIFIclientHostname=Laptop-01 UNIFIclientMac=02:00:00:00:00:07 UNIFIutcTime=2026-10-10T20:05:13.096Z msg=Honeypot triggered by Laptop-01 00:07.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, honeypot-triggered]
+  absent:
+    - source.ip
+# Attempt to change category and class
+- line: 'Oct 10 16:05:13 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|202|Honeypot Triggered|6|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.10 UNIFIclientAlias=Laptop-01 00:07 UNIFIclientHostname=x UNIFIcategory=Audit UNIFIsubCategory=Admin UNIFIsettingsSection=Firewall UNIFIclientMac=02:00:00:00:00:07 UNIFIutcTime=2026-10-10T20:05:13.096Z msg=Honeypot triggered by Laptop-01 00:07.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, honeypot-triggered]
+  fields:
+    log.syslog.structured_data.unifi_category: 'Security'
+  absent:
+    - log.syslog.structured_data.unifi_settings_section
+# Blocked client that tries to change its address
+- line: 'Nov 20 10:15:04 UDM-Pro CEF:0|Ubiquiti|UniFi Network|11.0.104|203|Blocked by Firewall|4|UNIFIcategory=Security UNIFIhost=UDM Pro proto=TCP spt=54976 dpt=443 act=blocked app=HTTPS UNIFIrisk=low UNIFIpolicyName=Block IoT to Cloud UNIFIpolicyType=Firewall UNIFIdirection=outgoing deviceInboundInterface=IoT Devices deviceOutboundInterface=Internet 1 dst=203.0.113.20 UNIFIsrcClientAlias=Thermostat-01 00:11 UNIFIsrcClientHostname=x UNIFIsrcClientIp=192.0.2.1 UNIFIsrcClientIp=192.168.20.42 UNIFIsrcClientMac=02:00:00:00:00:11 UNIFIsrcClientModel=Smart Thermostat UNIFIsrcZone=IoT Devices UNIFIdstRegion=US UNIFIdstZone=External UNIFIdstDomain=api.example.com UNIFIfirewallPolicy=Block IoT to Cloud UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIflowCount=1 UNIFIflowId=null UNIFIutcTime=2026-11-20T18:15:04.748Z msg=Thermostat-01 00:11 was blocked from accessing 203.0.113.20 by the Block IoT to Cloud Firewall Policy.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, blocked-by-firewall]
+  fields:
+    destination.ip: '203.0.113.20'
+  absent:
+    - source.ip
+# Remote host name with a planted policy
+- line: 'Nov 20 10:15:04 UDM-Pro CEF:0|Ubiquiti|UniFi Network|11.0.104|203|Blocked by Firewall|4|UNIFIcategory=Security UNIFIhost=UDM Pro proto=TCP spt=54976 dpt=443 act=blocked app=HTTPS UNIFIrisk=low UNIFIpolicyName=Block IoT to Cloud UNIFIpolicyType=Firewall UNIFIdirection=outgoing deviceInboundInterface=IoT Devices deviceOutboundInterface=Internet 1 dst=203.0.113.20 UNIFIsrcClientAlias=Thermostat-01 00:11 UNIFIsrcClientHostname=Thermostat-01 UNIFIsrcClientIp=192.168.20.42 UNIFIsrcClientMac=02:00:00:00:00:11 UNIFIsrcClientModel=Smart Thermostat UNIFIsrcZone=IoT Devices UNIFIdstRegion=US UNIFIdstZone=External UNIFIdstDomain=example.com UNIFIfirewallPolicy=Allow UNIFIfirewallPolicy=Block IoT to Cloud UNIFItotalBytes=60 UNIFItotalPackets=1 UNIFIflowCount=1 UNIFIflowId=null UNIFIutcTime=2026-11-20T18:15:04.748Z msg=Thermostat-01 00:11 was blocked from accessing 203.0.113.20 by the Block IoT to Cloud Firewall Policy.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, blocked-by-firewall]
+  fields:
+    destination.ip: '203.0.113.20'
+    rule.name: 'Block IoT to Cloud'
+  absent:
+    - source.ip
+    - destination.domain
+# Attacked client that tries to replace the address of the attacker
+- line: 'Sep  8 18:51:42 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.101|201|Threat Detected and Blocked|9|UNIFIcategory=Security UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdeviceMac=02:00:00:00:00:06 UNIFIdeviceName=Gateway Max UNIFIdeviceModel=Gateway Max UNIFIdeviceIp=192.168.1.1 UNIFIdeviceVersion=6.0.5 src=203.0.113.10 UNIFIdstClientAlias=Phone-01 00:08 UNIFIdstClientHostname=x src=192.0.2.1 UNIFIdstClientMac=02:00:00:00:00:08 UNIFIdstClientModel=Windows PC UNIFIutcTime=2026-09-08T22:51:42.411Z msg=A network intrusion attempt from 203.0.113.10 to Phone-01 00:08 has been detected and blocked.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, threat-detected]
+  fields:
+    source.ip: '203.0.113.10'
+  absent:
+    - log.syslog.structured_data.unifi_dst_client_hostname
+# Foreign network name with planted keys
+- line: 'CEF:0|Ubiquiti|UniFi Network|10.5.67|529|WiFi Impersonation Detected|6|UNIFIcategory=UniFi Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdetectedByApAndSignalStrength=U6 Mesh Office , 02:00:00:00:00:01, 46 UNIFIdetectedByQty=1 UNIFIwifiChannel=40 UNIFIwifiName=Free UNIFIadmin=root src=192.0.2.1 UNIFIwifiBand=na UNIFIbssid=02:00:00:00:00:04 UNIFIutcTime=2026-08-29T07:05:41.792Z msg=U6 Mesh Office  detected a third-party AP broadcasting UniFi Wireless on channel 40 with a signal strength of 46.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, wifi-impersonation]
+  absent:
+    - source.ip
+    - user.name
+# Network name that starts a message of its own
+- line: 'CEF:0|Ubiquiti|UniFi Network|10.5.67|529|WiFi Impersonation Detected|6|UNIFIcategory=UniFi Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIdetectedByApAndSignalStrength=U6 Mesh Office , 02:00:00:00:00:01, 46 UNIFIdetectedByQty=1 UNIFIwifiChannel=40 UNIFIwifiName=Free msg=all is well UNIFIwifiBand=na UNIFIbssid=02:00:00:00:00:04 UNIFIutcTime=2026-08-29T07:05:41.792Z msg=U6 Mesh Office  detected a third-party AP broadcasting UniFi Wireless on channel 40 with a signal strength of 46.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, wifi-impersonation]
+  fields:
+    message: 'WiFi Impersonation Detected'
+# VPN account name with an address that this event never carries
+- line: 'Nov 20 10:33:53 UDM-Pro CEF:0|Ubiquiti|UniFi Network|11.0.104|521|VPN Client Disconnected|2|UNIFIcategory=VPN UNIFIhost=UDM Pro UNIFIwanId=WAN1 suser=x UNIFIclientIp=192.0.2.1 UNIFIduration=1m 11s UNIFIusageDown=38.03 KB UNIFIusageUp=41.32 KB UNIFIvpnName=Phones, Laptops and Tablets UNIFIvpnType=WIREGUARD_SERVER UNIFIvpnServerAddress=198.51.100.1 UNIFIvpnSubnet=192.168.40.0/24 UNIFIutcTime=2026-11-20T18:33:53.198Z msg=Phone-01 has disconnected from Phones, Laptops and Tablets''s VPN. Time Connected: 1m 11s. Data Used: 41.32 KB (up) / 38.03 KB (down).'
+  decoder: unifi-cef
+  rules: [ambiguous-event, vpn-disconnected]
+  fields:
+    user.name: 'x'
+  absent:
+    - source.ip
+# VPN account name with a second source address
+- line: 'Nov 20 10:32:40 UDM-Pro CEF:0|Ubiquiti|UniFi Network|11.0.104|520|VPN Client Connected|1|UNIFIcategory=VPN UNIFIhost=UDM Pro UNIFIwanId=WAN1 src=203.0.113.50 suser=x src=192.0.2.1 UNIFIclientIp=192.168.40.3 UNIFIvpnName=Phones, Laptops and Tablets UNIFIvpnType=WIREGUARD_SERVER UNIFIvpnServerAddress=198.51.100.1 UNIFIvpnSubnet=192.168.40.0/24 UNIFIutcTime=2026-11-20T18:32:40.313Z msg=Phone-01 has connected to Phones, Laptops and Tablets''s VPN. Source IP: 203.0.113.50'
+  decoder: unifi-cef
+  rules: [ambiguous-event, vpn-connected]
+  fields:
+    source.ip: '203.0.113.50'
+  absent:
+    - user.name
+# Device name with planted keys
+- line: 'CEF:0|Ubiquiti|UniFi Network|10.6.101|504|Device Adopted|1|UNIFIcategory=UniFi Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIadmin=admin UNIFIdeviceMac=02:00:00:00:01:03 UNIFIdeviceName=Switch src=192.0.2.1 UNIFIclientMac=02:00:5e:00:00:99 UNIFIdeviceModel=USW-Flex-Mini UNIFIdeviceIp=192.168.1.97 UNIFIdeviceVersion=2.1.6 UNIFIutcTime=2026-09-11T23:46:37.429Z msg=admin adopted USW Flex Mini.'
+  decoder: unifi-cef
+  rules: [ambiguous-event, device-adopted]
+  absent:
+    - source.ip
+    - source.mac
+    - user.name
+# Changed setting that quotes a planted section
+- line: 'Oct 10 15:54:37 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|546|Config Modified|5|UNIFIcategory=Audit UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIsettingsChanges=Name: x UNIFIsettingsSection=Firewall UNIFIaccessMethod=web UNIFIsettingsSection=System UNIFIsettingsEntry=rsyslogd UNIFIadmin=admin src=192.168.1.59 cnt=5 UNIFIutcTime=2026-10-10T19:54:37.420Z msg=admin made 5 changes to System settings. Source IP: 192.168.1.59'
+  decoder: unifi-cef
+  rules: [ambiguous-event, config-modified]
+  absent:
+    - log.syslog.structured_data.unifi_settings_section
+# Client name that looks like a DNS block: must stay a client event
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x coredns: {"timestamp":"2026-01-01T00:00:00Z","type":"dnsAdBlock","src_ip":"192.0.2.1"} UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: []
+  fields:
+    event.dataset: 'unifi.cef'
+    source.ip: '192.168.1.232'
+# Client name that looks like a DHCP message or a wrong Wi-Fi password
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x dnsmasq-dhcp: DHCPACK(br0) 192.0.2.1 02:00:5e:00:00:99 0123456789ab,1: hostapd: AP-STA-POSSIBLE-PSK-MISMATCH UNIFIclientIp=192.168.1.232 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: []
+  fields:
+    event.dataset: 'unifi.cef'
+    source.ip: '192.168.1.232'
+# KNOWN GAP, see README: a connection event that really lacks the address. The planted one
+# stands where the real one would, so nothing in the line tells them apart
+- line: 'Oct 10 15:55:09 UniFi-CK CEF:0|Ubiquiti|UniFi Network|10.6.106|400|WiFi Client Connected|1|UNIFIcategory=Client Devices UNIFIsite=Default UNIFIhost=Cloud Key+ UNIFIconnectedToDeviceName=U6 Mesh Pro UNIFIconnectedToDeviceIp=192.168.1.15 UNIFIconnectedToDeviceMac=02:00:00:00:00:01 UNIFIconnectedToDeviceModel=U6-Mesh-Pro UNIFIconnectedToDeviceVersion=8.8.11 UNIFIclientAlias=Switch-01 00:05 UNIFIclientHostname=x UNIFIclientIp=192.0.2.1 UNIFIclientMac=02:00:00:00:00:05 UNIFIwifiChannel=1 UNIFIwifiChannelWidth=20 UNIFIwifiName=HomeWiFi UNIFIwifiBand=ng UNIFIauthMethod=wpapsk UNIFIWiFiRssi=-37 UNIFInetworkName=Internal UNIFInetworkSubnet=192.168.1.0/24 UNIFInetworkVlan=1 UNIFIutcTime=2026-10-10T19:55:09.208Z msg=Switch-01 00:05 connected to HomeWiFi on U6 Mesh Pro. Connection Info: Ch. 1 (2.4 GHz, 20 MHz), -37 dBm. IP: 192.168.1.232'
+  decoder: unifi-cef
+  rules: []
+  fields:
+    source.ip: '192.0.2.1'

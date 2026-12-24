@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 
 import logtest  # noqa: E402
 from simulator import Simulator, parse_helper, rx  # noqa: E402
-from unifi5 import read_content, read_yaml  # noqa: E402
+from unifi5 import read_content  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 LEVELS = {"informational", "low", "medium", "high", "critical"}
@@ -75,6 +75,8 @@ def check(schema_path=None):
             problems.append(f"rule {name}: does not ask for this integration's events")
         if rule["metadata"]["title"] in titles:
             problems.append(f"rule {name}: title used twice")
+        if len(rule["metadata"]["title"]) > 256:  # Placeholders count as written.
+            problems.append(f"rule {name}: the title is longer than the 256 characters the server takes")
         titles.add(rule["metadata"]["title"])
     if types:
         for field, user in used.items():
@@ -117,16 +119,16 @@ def check(schema_path=None):
 
     # Samples.
     simulator = Simulator(integration, decoders, rules, types)
-    pairs = logtest.pair(logtest.read_samples(), read_yaml(logtest.EXPECTED))
+    pairs = logtest.all_samples()
     hit = set()
-    for number, line, entry in pairs:
+    for label, line, entry in pairs:
         event = simulator.decode(line)
         matched = simulator.detect(event) if event else []
         hit |= set(matched)
         for problem in logtest.compare(entry, event, matched):
-            problems.append(f"sample line {number}: {problem}")
-        if len(matched) > 1:
-            problems.append(f"sample line {number}: {len(matched)} findings")
+            problems.append(f"sample {label}: {problem}")
+        if len(set(matched) - {"ambiguous-event"}) > 1:
+            problems.append(f"sample {label}: {len(matched)} findings")
     return problems, len(decoders), len(rules), len(fields), len(pairs), sorted(set(rules) - hit)
 
 

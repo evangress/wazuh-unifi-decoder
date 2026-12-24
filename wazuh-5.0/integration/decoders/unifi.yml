@@ -1,6 +1,7 @@
 # Entry point of the integration. It accepts only lines that look like UniFi
 # output, whatever is in front of them (syslog header, journald header, nothing).
-# Everything else is refused here, so other logs never become UniFi events.
+# What identifies a line must stand before the first | { or (, so that a name inside a message
+# cannot pass for the start of another kind of line. Everything else is refused here, so other logs never become UniFi events.
 name: decoder/unifi/0
 enabled: true
 metadata:
@@ -10,7 +11,7 @@ metadata:
   references:
     - https://github.com/evangress/wazuh-unifi-decoder
 check:
-  - event.original: regex_match('(?:^|[\\s:])\\d+\\|Ubiquiti\\||\\bcoredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|(?:^|\\s)[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH')
+  - event.original: regex_match('^(?:[^|{(]*[\\s:])?(?:\\d+\\|Ubiquiti\\||coredns(?:\\[\\d+\\])?:\\s\\{"timestamp"|dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(|[0-9a-f]{12},[^:\\s]+:\\shostapd.*AP-STA-POSSIBLE-PSK-MISMATCH)')
 normalize:
   - map:
       - event.kind: event

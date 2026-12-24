@@ -10,7 +10,7 @@ metadata:
 parents:
   - decoder/unifi/0
 check:
-  - event.original: regex_match('\\bdnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(')
+  - event.original: regex_match('^(?:[^|{(]*[\\s:])?dnsmasq-dhcp(?:\\[\\d+\\])?:\\sDHCP[A-Z]+\\(')
 normalize:
   - map:
       - event.dataset: unifi.dhcp

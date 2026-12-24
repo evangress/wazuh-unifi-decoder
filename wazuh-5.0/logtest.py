@@ -15,6 +15,7 @@ from unifi5 import API, HERE, Client, Error, add_connection_arguments, read_cont
 
 SAMPLES = os.path.join(os.path.dirname(HERE), "samples", "events.log")
 EXPECTED = os.path.join(HERE, "tests", "expected.yml")
+HOSTILE = os.path.join(HERE, "tests", "hostile.yml")
 
 
 def read_samples(path=SAMPLES):
@@ -42,6 +43,12 @@ def pair(samples, expectations):
     return pairs
 
 
+def all_samples():
+    """Return [(label, log line, expectation)] of the samples and of the generated hostile lines."""
+    return [(f"line {number}", line, entry) for number, line, entry in pair(read_samples(), read_yaml(EXPECTED))] + \
+        [(f"hostile {number}", entry["line"], entry) for number, entry in enumerate(read_yaml(HOSTILE), 1)]
+
+
 def lookup(event, path):
     for key in path.split("."):
         event = event.get(key) if isinstance(event, dict) else None
@@ -57,13 +64,16 @@ def compare(entry, event, rules):
         problems.append(f"decoded by {decoder}, but no UniFi decoder should take it")
     elif wanted is not None and decoder != wanted:
         problems.append(f"decoder is {decoder}, expected {wanted}")
-    wanted_rules = [entry["rule"]] if entry["rule"] else []
+    wanted_rules = sorted(entry["rules"]) if "rules" in entry else [entry["rule"]] if entry["rule"] else []
     if sorted(rules) != wanted_rules:
         problems.append(f"rules are {sorted(rules)}, expected {wanted_rules}")
     for path, value in (entry.get("fields") or {}).items():
         actual = lookup(event, path)
         if actual != value:
             problems.append(f"{path} is {actual!r}, expected {value!r}")
+    for path in entry.get("absent") or []:
+        if lookup(event, path) is not None:
+            problems.append(f"{path} is {lookup(event, path)!r}, expected no value")
     return problems
 
 
@@ -91,8 +101,8 @@ def run(client, space, verbose=False, say=print):
              for document in client.find("rules", space, "document.id", stored.get("rules") or [])}
     by_id = {key: name for key, name in by_id.items() if name}
     failed = 0
-    pairs = pair(read_samples(), read_yaml(EXPECTED))
-    for number, line, entry in pairs:
+    samples = all_samples()
+    for label, line, entry in samples:
         answer = client.call("POST", API + "/logtest", {
             "integration": stored["id"], "space": space, "queue": 1, "location": "/var/log/unifi/unifi.log",
             "event": line, "trace_level": "NONE"})["message"]
@@ -114,10 +124,10 @@ def run(client, space, verbose=False, say=print):
                 problems.append(f"detection status is {detection.get('status')}: {detection.get('reason')}")
         failed += bool(problems)
         if problems or verbose:
-            say(f"{'FAIL' if problems else 'ok  '} line {number}: {line[:90]}")
+            say(f"{'FAIL' if problems else 'ok  '} {label}: {line[:90]}")
             for problem in problems:
                 say(f"       {problem}")
-    say(f"{len(pairs) - failed} of {len(pairs)} samples passed")
+    say(f"{len(samples) - failed} of {len(samples)} samples passed")
     return failed
 
 

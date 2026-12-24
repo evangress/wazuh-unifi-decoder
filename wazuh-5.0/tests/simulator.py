@@ -139,8 +139,8 @@ class Simulator:
             return value in wanted
         if not isinstance(value, str):
             return False
-        if name == "regex_match":
-            return bool(rx(wanted).search(value))
+        if name in ("regex_match", "regex_not_match"):
+            return bool(rx(wanted).search(value)) == (name == "regex_match")
         return {"contains": lambda: wanted in value, "starts_with": lambda: value.startswith(wanted)}[name]()
 
     def map(self, event, definitions, field, operation):

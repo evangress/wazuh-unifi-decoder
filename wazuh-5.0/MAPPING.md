@@ -150,7 +150,7 @@ These 134 are only stored as `log.syslog.structured_data.<name>`.
 | `event.start` | The device's own time: `UNIFIutcTime`, or the time in a DNS event. The time in the syslog header is not used, because it has no year and no time zone |
 | `observer.hostname` | Host name from the syslog header, if there is one |
 | `related.ip`, `related.user` | All addresses and users of the event together |
-| `tags` | `unifi-other` or `unifi-other-security` on CEF events without a specific rule |
+| `tags` | `unifi-other` or `unifi-other-security` on CEF events without a specific rule. `unifi-ambiguous` on CEF events with doubtful names, see the README |
 
 ## Rules
 
@@ -211,8 +211,9 @@ is created.
 | 100390 | 12 | `severity-high` | high | Only events without a specific rule |
 | 100391 | 10 | `severity-elevated` | high | Only events without a specific rule |
 | 100392 | 5 | `severity-moderate` | low | Only events without a specific rule |
+| none | | `ambiguous-event` | medium | New. The event holds a name that looks like further log fields. Comes in addition to the rule for the event itself |
 
-### One event, one finding
+### One event, one finding (with one exception)
 
 In 4.14 rules form a tree and only the last match gives an alert. In 5.0 every rule looks at every event on its
 own, and each match gives a finding. "Threat Detected" from an internal client would match four translated
@@ -222,6 +223,9 @@ So the decision moved into the decoder. `decoders/unifi-cef.yml` has a list of c
 first one that fits sets `event.action`. Each rule asks for its own `event.action`, so two rules can never match
 the same event. Events that fit no class get a tag instead, and only the four fallback rules
 (`security-other` and `severity-*`) look at that tag. Their severity ranges do not overlap.
+
+The exception is `ambiguous-event`. It reports that an event contains a name made to look like log fields, so it must
+not depend on what else the event is, and must not hide it. Such an event gives that finding and its usual one.
 
 What this changes:
 
