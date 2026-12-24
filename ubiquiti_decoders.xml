@@ -62,8 +62,9 @@
      The space after the variable name is needed, and (?x: ) makes the regex ignore it.
      Wazuh allows at most 1023 characters per regex, after UNIFI_CHECK is filled in. In this file "$" may
      only be the last character of a regex: Wazuh reads it as a variable elsewhere. Keep repeats
-     possessive (++, *+), so that long lines cannot make PCRE2 give up. -->
-<var name="UNIFI_CHECK">(?(DEFINE)(?'k'(?:UNIFI(?:admin|risk|(?:subC|c)ategory|client(?:Mac|I[pP]|Hostname)|srcClient(?:Alias|Ip|Mac)|dstClientMac|settingsSection|application|connectedToDevice(?:Ip|Port)|devicePort)|src|dst|spt|dpt|proto|act|suser|msg)=)(?'v'(?:[^\s|]++|[\s|]++(?!(?&k)))*+[\s|]*+)(?'c'\|\d+\|(?:UNIFIcategory=(?&v))?(?:UNIFIsubCategory=(?&v))?)(?'e'msg=(?&v)\z))Ubiquiti\|(?:[^|]*\|){3}(?![^|]*\|\d+\|(?:UNIFIcategory=[^=]*\s)?(?:UNIFIsubCategory=[^=]*\s)?(?:UNIFIrisk=[^=]*\s)?(?:src=[^=]*\s)?msg=(?&v)\z)</var>
+     possessive (++, *+) and start at the first header (^): if PCRE2 reaches its limit on a long line,
+     Wazuh takes that as "no match". -->
+<var name="UNIFI_CHECK">(?(DEFINE)(?'k'(?:UNIFI(?:admin|risk|(?:subC|c)ategory|client(?:Mac|I[pP]|Hostname)|srcClient(?:Alias|Ip|Mac)|dstClientMac|settingsSection|application|connectedToDevice(?:Ip|Port)|devicePort)|src|dst|spt|dpt|proto|act|suser|msg)=)(?'v'(?:[^\s|]++|[\s|]++(?!(?&k)))*+[\s|]*+)(?'c'\|\d+\|(?:UNIFIcategory=(?&v))?(?:UNIFIsubCategory=(?&v))?)(?'e'msg=(?&v)\z))^(?>.*?\|Ubiquiti\|)(?:[^|]*\|){3}(?![^|]*\|\d+\|(?:UNIFIcategory=[^=]*\s)?(?:UNIFIsubCategory=[^=]*\s)?(?:UNIFIrisk=[^=]*\s)?(?:src=[^=]*\s)?msg=(?&v)\z)</var>
 
 <!-- program_name is required: the syslog pre-decoder takes "CEF" (from "CEF:0|...") as the program name,
      and Wazuh only tries decoders that declare <program_name> for such logs.
@@ -84,7 +85,7 @@
 <!-- A key that occurs twice, or far more keys than any event has -->
 <decoder name="ubiquiti-ambiguous-repeated">
 	<parent>ubiquiti</parent>
-	<prematch type="pcre2">Ubiquiti\|(?:[^|]*\|){4}\d+(?:.*?[\s|]((?:UNIFI[A-Za-z0-9_]++|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|msg|deviceInboundInterface|deviceOutboundInterface))=.*?[\s|]\1=|(?:(?>.*?[\s|](?:UNIFI[A-Za-z0-9_]++|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|msg|deviceInboundInterface|deviceOutboundInterface)=)){80})</prematch>
+	<prematch type="pcre2">^(?>.*?\|Ubiquiti\|)(?:[^|]*\|){4}\d+(?:(?:(?>.*?[\s|](?:UNIFI[A-Za-z0-9_]++|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|msg|deviceInboundInterface|deviceOutboundInterface)=)){60}|.*?[\s|]((?:UNIFI[A-Za-z0-9_]++|src|dst|spt|dpt|proto|act|app|cnt|reason|suser|msg|deviceInboundInterface|deviceOutboundInterface))=.*?[\s|]\1=)</prematch>
 	<regex type="pcre2">(\d+)\|(Ubiquiti)\|([^|]*)\|([^|]*)\|([^|]*)\|(?=([^|]*))([^|]*)\|(\d+)\|(?:UNIFIcategory=([^=\s]++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)[^=\s]++)*+)(?:\s++UNIFIsubCategory=([^=\s]++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)[^=\s]++)*+)(?:\s++UNIFIrisk=([^=\s]++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)[^=\s]++)*+))?)?)?</regex>
 	<order>cef.version, vendor, product, device.version, event.id, unifi_ambiguous, event.name, event.severity, unifi_category, unifi_sub-category, unifi_risk</order>
 </decoder>
@@ -159,7 +160,7 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]cnt=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> cnt=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>cnt</order>
 </decoder>
 
@@ -171,13 +172,13 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]deviceOutboundInterface=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> deviceOutboundInterface=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>device_outbound_interface</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]msg=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> msg=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>msg</order>
 </decoder>
 
@@ -189,7 +190,7 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]reason=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> reason=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>reason</order>
 </decoder>
 
@@ -222,13 +223,13 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]app=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> app=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>app</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]deviceInboundInterface=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> deviceInboundInterface=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>device_inbound_interface</order>
 </decoder>
 
@@ -283,37 +284,37 @@
         <!-- UNIFI namespace keys (deduplicated, snake_case outputs) -->
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFI2GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFI2GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_2ghz_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFI5GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFI5GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_5ghz_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
     <parent>ubiquiti</parent>
-    <regex type="pcre2">[\s|]UNIFIsite=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+    <regex type="pcre2"> UNIFIsite=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
     <order>unifi_site</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFI6GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFI6GHzChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_6ghz_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIWiFiRssi=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIWiFiRssi=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_rssi</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIaccessMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIaccessMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_access_method</order>
 </decoder>
 
@@ -325,79 +326,79 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIattemptedConnectionMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIattemptedConnectionMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_attempted_connection_method</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIattemptedConnectionSource=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIattemptedConnectionSource=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_attempted_connection_source</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIauthMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIauthMethod=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_auth_method</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIbackupPowerDevice=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIbackupPowerDevice=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_backup_power_device</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIbssid=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIbssid=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_bssid</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcellularCarrier=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcellularCarrier=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cellular_carrier</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcellularLimit=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcellularLimit=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cellular_limit</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcellularSim=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcellularSim=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cellular_sim</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcellularUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcellularUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cellular_usage</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcertExpiryDate=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcertExpiryDate=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cert_expiry_date</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcertName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcertName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cert_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIclientAlias=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIclientAlias=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_client_alias</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIclientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIclientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_client_hostname</order>
 </decoder>
 
@@ -427,19 +428,19 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconflictIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconflictIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_conflict_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconflictList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconflictList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_conflict_list</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_ip</order>
 </decoder>
 
@@ -451,25 +452,25 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_port</order>
 </decoder>
 
@@ -481,115 +482,115 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIconnectedToDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIconnectedToDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_connected_to_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcopiedFromDeviceMAC=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcopiedFromDeviceMAC=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_copied_from_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcopiedFromDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcopiedFromDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_copied_from_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcta=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcta=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_cta</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentRootBridgeDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentRootBridgeDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_root_bridge_device_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentRootBridgeDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentRootBridgeDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_root_bridge_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentRootBridgeDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentRootBridgeDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_root_bridge_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentRootBridgeDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentRootBridgeDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_root_bridge_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIcurrentRootBridgeDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIcurrentRootBridgeDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_current_root_bridge_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdetectedByApAndSignalStrength=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdetectedByApAndSignalStrength=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_detected_by_ap_and_signal_strength</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdetectedByQty=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdetectedByQty=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_detected_by_qty</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceLagPorts=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceLagPorts=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_lag_ports</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_list</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_port</order>
 </decoder>
 
@@ -601,247 +602,247 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePortList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePortList=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_port_list</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePowerAvailability=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePowerAvailability=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_power_availability</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePowerRequirement=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePowerRequirement=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_power_requirement</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePowerUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePowerUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_power_usage</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdevicePriorVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdevicePriorVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_prior_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceRequiredPower=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceRequiredPower=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_required_power</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceSuppliedPower=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceSuppliedPower=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_supplied_power</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceUpdateUrl=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceUpdateUrl=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_update_url</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceUpdateVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceUpdateVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_update_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdnsServerIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdnsServerIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dns_server_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverCellularCarrier=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverCellularCarrier=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_cellular_carrier</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverCellularLimit=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverCellularLimit=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_cellular_limit</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverCellularSim=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverCellularSim=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_cellular_sim</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverCellularUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverCellularUsage=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_cellular_usage</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanIsp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanIsp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_isp</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanPort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanPort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_port</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfailoverWanSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfailoverWanSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_failover_wan_subnet</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_fan_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIhost=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIhost=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_host</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDevicePort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_port</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToWiFiBand=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToWiFiBand=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_wifi_band</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToWiFiChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToWiFiChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_wifi_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToWiFiChannelWidth=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToWiFiChannelWidth=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_wifi_channel_width</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastConnectedToWiFiRssi=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastConnectedToWiFiRssi=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_connected_to_wifi_rssi</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlastSuccessfulConfiguration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlastSuccessfulConfiguration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_last_successful_configuration</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchPorts=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchPorts=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_ports</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagBottomSwitchVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagBottomSwitchVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_bottom_switch_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImclagGroup=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImclagGroup=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mclag_group</order>
 </decoder>
 
@@ -860,37 +861,37 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIduration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIduration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_duration</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFInetworkName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFInetworkName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_network_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFInetworkSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFInetworkSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_network_subnet</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFInetworkVlan=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFInetworkVlan=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_network_vlan</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsettingsChanges=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsettingsChanges=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_settings_changes</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsettingsEntry=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsettingsEntry=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_settings_entry</order>
 </decoder>
 
@@ -902,67 +903,67 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIusageDown=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIusageDown=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_usage_down</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIusageUp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIusageUp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_usage_up</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIutcTime=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIutcTime=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_utc_time</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiAirtimeUtilization=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiAirtimeUtilization=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_airtime_utilization</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiBand=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiBand=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_band</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiChannel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_channel</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiChannelWidth=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiChannelWidth=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_channel_width</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiInterference=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiInterference=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_interference</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwifiName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwifiName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wifi_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstClientAlias=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstClientAlias=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_client_alias</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstClientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstClientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_client_hostname</order>
 </decoder>
 
@@ -974,13 +975,13 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstClientModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstClientModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_client_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIupdateTrigger=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIupdateTrigger=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_update_trigger</order>
 </decoder>
 
@@ -992,127 +993,127 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIapplicationVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIapplicationVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_application_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIapplicationPriorVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIapplicationPriorVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_application_prior_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImeshParentDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImeshParentDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mesh_parent_device_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImeshParentDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImeshParentDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mesh_parent_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImeshParentDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImeshParentDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mesh_parent_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImeshParentDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImeshParentDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mesh_parent_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFImeshParentDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFImeshParentDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_mesh_parent_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIreference=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIreference=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_reference</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpriorMeshParentDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpriorMeshParentDeviceIp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_prior_mesh_parent_device_ip</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpriorMeshParentDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpriorMeshParentDeviceMac=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_prior_mesh_parent_device_mac</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpriorMeshParentDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpriorMeshParentDeviceModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_prior_mesh_parent_device_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpriorMeshParentDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpriorMeshParentDeviceName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_prior_mesh_parent_device_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpriorMeshParentDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpriorMeshParentDeviceVersion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_prior_mesh_parent_device_version</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIreportedDuration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIreportedDuration=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_reported_duration</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanIsp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanIsp=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_isp</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanLatency=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanLatency=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_latency</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanPort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanPort=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_port</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanSla=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanSla=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_sla</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIwanSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIwanSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_wan_subnet</order>
 </decoder>
 
@@ -1121,61 +1122,61 @@
              UNIFIsrcClientIp is also decoded into srcip (intentional duplicate). -->
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdirection=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdirection=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_direction</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstDomain=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstDomain=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_domain</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstRegion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstRegion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_region</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIdstZone=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIdstZone=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_dst_zone</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIfirewallPolicy=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIfirewallPolicy=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_firewall_policy</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIflowCount=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIflowCount=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_flow_count</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIflowId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIflowId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_flow_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIlinkSpeed=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIlinkSpeed=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_link_speed</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpolicyName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpolicyName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_policy_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpolicyType=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpolicyType=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_policy_type</order>
 </decoder>
 
@@ -1187,7 +1188,7 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsrcClientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsrcClientHostname=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_src_client_hostname</order>
 </decoder>
 
@@ -1211,55 +1212,55 @@
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsrcClientModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsrcClientModel=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_src_client_model</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsrcRegion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsrcRegion=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_src_region</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIsrcZone=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIsrcZone=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_src_zone</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFItotalBytes=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFItotalBytes=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_total_bytes</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFItotalPackets=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFItotalPackets=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_total_packets</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIvpnName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIvpnName=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_vpn_name</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIvpnServerAddress=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIvpnServerAddress=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_vpn_server_address</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIvpnSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIvpnSubnet=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_vpn_subnet</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIvpnType=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIvpnType=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_vpn_type</order>
 </decoder>
 
@@ -1268,49 +1269,49 @@
              byte and packet counters. -->
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIbytesReceived=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIbytesReceived=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_bytes_received</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIbytesSent=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIbytesSent=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_bytes_sent</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIflowStartTime=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIflowStartTime=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_flow_start_time</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIipsSessionId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIipsSessionId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_ips_session_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIipsSignature=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIipsSignature=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_ips_signature</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIipsSignatureId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIipsSignatureId=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_ips_signature_id</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpacketsReceived=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpacketsReceived=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_packets_received</order>
 </decoder>
 
 <decoder name="ubiquiti">
 	<parent>ubiquiti</parent>
-	<regex type="pcre2">[\s|]UNIFIpacketsSent=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
+	<regex type="pcre2"> UNIFIpacketsSent=(\S++(?:\s++(?![A-Za-z][A-Za-z0-9_]*+=)\S++)*+)</regex>
 	<order>unifi_packets_sent</order>
 </decoder>
 
