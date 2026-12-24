@@ -35,8 +35,9 @@ class Fake:
 
     def __init__(self):
         self.spaces = {space: {kind: {} for kind in KINDS} for space in ("draft", "test", "custom")}
-        self.policies = {space: {"id": str(uuid.uuid4()), "metadata": {"title": f"{space} policy", "author": "someone"},
-                                 "root_decoder": "", "enabled": True, "index_unclassified_events": True,
+        self.policies = {space: {"id": str(uuid.uuid4()), "metadata": {"title": "Custom space", "author": "someone",
+                                                                            "description": "Custom space"},
+                                 "root_decoder": None, "integrations": [], "enabled": True, "index_unclassified_events": True,
                                  "index_discarded_events": False} for space in self.spaces}
         self.writes, self.busy, self.stale = [], 0, False
         self.space_of = {}
@@ -79,6 +80,8 @@ class Fake:
             return 409, {"message": "duplicate title"}
         new = str(uuid.uuid4())
         store[new] = {**resource, "id": new, "date": "2026-01-01"}
+        if kind == "integrations":
+            self.policies["draft"]["integrations"] = [*self.policies["draft"]["integrations"], new]
         if kind != "integrations":
             self.spaces["draft"]["integrations"][body["integration"]].setdefault(kind, []).append(new)
         return 201, {"message": new, "status": 201}
@@ -119,8 +122,7 @@ class Fake:
         if not self.policies[source]["root_decoder"]:
             return 400, {"message": "Missing root decoder"}
         self.spaces[target] = json.loads(json.dumps(self.spaces[source]))
-        self.policies[target] = {**self.policies[source], "id": self.policies[target]["id"],
-                                 "metadata": self.policies[target]["metadata"]}
+        self.policies[target] = {**self.policies[source], "id": self.policies[target]["id"]}
         return 200, {"message": "Promotion completed successfully", "status": 200}
 
     def logtest(self, body):
@@ -229,6 +231,46 @@ class ToolTest(unittest.TestCase):
         self.assertEqual((status, self.count("test")), (1, [0, 0, 0]), out)
         self.assertIn("add rules foreign", out)
         self.assertEqual(self.run_tool(load, "--include-other-changes")[0], 0)
+
+    def test_foreign_policy_edit_is_not_promoted(self):
+        for when in ("before our first run", "after it"):
+            with self.subTest(when):
+                self.fake.policies["draft"]["index_discarded_events"] ^= True
+                before = self.count("test")
+                status, out = self.run_tool(load)
+                self.assertEqual((status, self.count("test")), (1, before), out)
+                self.assertIn("update policy: index_discarded_events", out)
+                self.assertEqual(self.run_tool(load, "--include-other-changes")[0], 0)
+
+    def test_policy_is_checked_on_the_way_to_custom(self):
+        self.assertEqual(self.run_tool(load)[0], 0)
+        self.fake.policies["test"]["enrichments"] = ["geo"]
+        status, out = self.run_tool(load, "--promote-custom")
+        self.assertEqual((status, self.count("custom")), (1, [0, 0, 0]), out)
+        # The draft differs from test first; nothing may pass either way.
+        self.assertIn("update policy: enrichments", out)
+
+    def test_foreign_integration_in_the_policy(self):
+        self.fake.policies["draft"]["integrations"] = ["foreign"]
+        status, out = self.run_tool(load)
+        self.assertEqual(status, 1, out)
+        self.assertIn("update policy: integrations", out)
+
+    def test_foreign_root_of_the_target_is_not_replaced(self):
+        self.fake.policies["test"]["root_decoder"] = "theirs"
+        status, out = self.run_tool(load)
+        self.assertEqual(status, 1, out)
+        self.assertIn("update policy: root_decoder", out)
+
+    def test_extra_content_in_our_integration_is_not_promoted(self):
+        self.assertEqual(self.run_tool(load)[0], 0)
+        draft = self.fake.spaces["draft"]
+        draft["rules"]["extra"] = {"id": "extra", "metadata": {"title": "extra"}}
+        next(iter(draft["integrations"].values()))["rules"] += ["extra"]
+        status, out = self.run_tool(load)
+        self.assertEqual(status, 1, out)
+        self.assertIn("add rules extra", out)
+        self.assertNotIn("extra", self.fake.spaces["test"]["rules"])
 
     def test_other_root_decoder(self):
         self.fake.spaces["draft"]["decoders"]["r"] = {"id": "r", "name": "decoder/site/0", "metadata": {"title": "r"}}

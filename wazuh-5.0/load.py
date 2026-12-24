@@ -36,6 +36,7 @@ def with_parent(decoder, parent):
 class Loader:
     def __init__(self, client, dry_run=False, say=print):
         self.client, self.dry_run, self.say = client, dry_run, say
+        self.integration_id = self.root_id = None  # Ours, once sync_draft() has run.
 
     def write(self, method, path, body, text):
         """Send a change and return the "message" of the answer (the new ID on creation)."""
@@ -60,7 +61,7 @@ class Loader:
         return stored["id"]
 
     def sync_draft(self, integration, decoders, rules, parent=None):
-        """Bring the draft space in line with the files. Return the IDs of everything of ours."""
+        """Bring the draft space in line with the files. Return the IDs of what the files describe."""
         client, title, root_name = self.client, integration["metadata"]["title"], decoders[0]["name"]
         self.refresh()
 
@@ -116,9 +117,11 @@ class Loader:
                               integration_id))
         for extra in sorted(owned - ids):
             self.say(f"note: {extra} is in the integration but not in these files; left alone")
-        return ids | owned
+        self.integration_id = integration_id
+        return ids
 
     def set_root(self, policy, root_id):
+        self.root_id = root_id
         if root_id and policy.get("root_decoder") == root_id:
             self.say("unchanged root decoder of the draft policy")
             return
@@ -136,6 +139,22 @@ class Loader:
             "index_discarded_events": policy.get("index_discarded_events", False),
         }}, "set the root decoder of the draft policy")
 
+    def foreign_policy_changes(self, source, target):
+        """Name the settings in which two spaces' policies differ and that are not our doing.
+
+        Ours are only: the root decoder, if the target has none yet and gets our decoder, and
+        our integration in the list of integrations.
+        """
+        old, new = ({**self.client.find("policies", space)[0]} for space in (target, source))
+        for policy in (old, new):
+            policy["metadata"] = {key: value for key, value in (policy.get("metadata") or {}).items()
+                                  if value and key not in ("date", "modified")}
+            policy["integrations"] = [i for i in policy.get("integrations") or [] if i != self.integration_id]
+            policy.pop("id", None)
+        if self.root_id and new.get("root_decoder") == self.root_id and not old.get("root_decoder"):
+            old["root_decoder"] = self.root_id
+        return sorted(key for key in {*old, *new} if (old.get(key) or None) != (new.get(key) or None))
+
     def promote(self, source, ids, include_others=False):
         """Promote a space to the next one. A promotion always covers the whole space."""
         target = {"draft": "test", "test": "custom"}[source]
@@ -148,6 +167,8 @@ class Loader:
                 return
             others = [f"{change['operation']} {kind} {change['id']}" for kind, change in listed
                       if kind != "policy" and change["id"] not in ids]
+            if changes.get("policy"):
+                others += [f"update policy: {key}" for key in self.foreign_policy_changes(source, target)]
             if others and not include_others:
                 raise Error(f"promoting {source} would also promote changes that are not ours:\n  "
                             + "\n  ".join(others) + "\nPass --include-other-changes to promote them too")
