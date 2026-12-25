@@ -119,7 +119,7 @@ footer { margin-top: 48px; padding: 24px 0 48px; border-top: 1px solid var(--bor
 </header>
 
 <nav class="toc"><div class="wrap">
-  <a href="#overview">Overview</a><a href="#install">Install</a><a href="#alerts">Alerts</a><a href="#fields">Decoded fields</a><a href="#testing">Testing</a><a href="#faq">FAQ</a>
+  <a href="#overview">Overview</a><a href="#version">Version</a><a href="#install">Install</a><a href="#alerts">Alerts</a><a href="#fields">Decoded fields</a><a href="#testing">Testing</a><a href="#faq">FAQ</a>
 </div></nav>
 
 <main class="wrap">
@@ -138,6 +138,18 @@ footer { margin-top: 48px; padding: 24px 0 48px; border-top: 1px solid var(--bor
   </div>
   <p><strong>Works with:</strong> UDM, UDM Pro, UDM SE, UDM Pro Max, UCG Ultra / Max / Fiber, Cloud Key Gen2 / Gen2 Plus, UniFi Express and self-hosted UniFi Network. Tested against UniFi Network 10.x and Wazuh 4.14.</p>
   <p class="note">Plenty of UniFi decoders you'll find online only match lines that start with <code>CEF:</code>. Real UniFi traffic arrives with a syslog header, so Wazuh treats <code>CEF</code> as the program name and those decoders never fire. This decoder handles both forms.</p>
+</section>
+
+<section id="version">
+  <h2>Which version do I need?</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Your Wazuh</th><th>Decoders</th><th>Rules</th></tr></thead>
+    <tbody>
+      <tr><td><strong>4.14</strong></td><td><a href="https://github.com/evangress/wazuh-unifi-decoder/releases/latest">Latest decoder release</a></td><td><a href="https://github.com/evangress/wazuh-unifi-rules/releases/latest">Latest rules release</a></td></tr>
+      <tr><td><strong>5.0</strong> (test version)</td><td><a href="https://github.com/evangress/wazuh-unifi-decoder/releases/tag/v5.0.0-beta.1">v5.0.0-beta.1</a></td><td>Included in the same release</td></tr>
+    </tbody>
+  </table></div>
+  <p>The two versions do not work on each other's Wazuh. The rest of this page is about 4.14; Wazuh 5.0 has <a href="https://github.com/evangress/wazuh-unifi-decoder/blob/wazuh-5.0/wazuh-5.0/README.md">its own instructions</a>.</p>
 </section>
 
 <section id="install">
