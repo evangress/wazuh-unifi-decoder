@@ -405,3 +405,7 @@
   rules: []
   fields:
     source.ip: '192.0.2.1'
+# Another program's line that quotes a reputation block, for example a user name in a failed login
+- line: 'Nov 22 10:48:00 GW-Name sshd[99]: Invalid user ulogd[1]: IP_REPUTATION_ALERT: x -k msg -v "IPReputationBlock" -k srcip -v "192.0.2.1"'
+  decoder: null
+  rule: null

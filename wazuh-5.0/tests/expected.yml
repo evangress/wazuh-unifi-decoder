@@ -499,6 +499,41 @@
   fields:
     event.action: 'dhcpoffer'
     source.mac: '02:00:00:00:00:0c'
+- contains: '-k srcip -v "203.0.113.7"'
+  decoder: unifi-reputation
+  rule: ip-reputation-block
+  fields:
+    event.action: 'ip_reputation_block'
+    source.ip: '203.0.113.7'
+    source.port: 59569
+    destination.ip: '198.51.100.1'
+    destination.port: 8443
+    network.transport: 'tcp'
+- contains: '-k srcip -v "2001:db8::7"'
+  decoder: unifi-reputation
+  rule: ip-reputation-block
+  fields:
+    source.ip: '2001:db8::7'
+    destination.port: 60945
+    network.transport: 'udp'
+- contains: 'IPReputationDetect'
+  decoder: unifi-reputation
+  rule: null
+  fields:
+    event.action: 'ip_reputation_other'
+    source.ip: '203.0.113.8'
+- contains: 'error during propagate_results'
+  decoder: null
+  rule: null
+- contains: 'no input for event or failed to access'
+  decoder: null
+  rule: null
+- contains: 'failed to open the output file'
+  decoder: null
+  rule: null
+- contains: 'failed to reach the controller'
+  decoder: null
+  rule: null
 - contains: 'ubios-udapi-server[1626]:'
   decoder: null
   rule: null
@@ -532,3 +567,14 @@
     dns.question.name: 'blocked.example.net'
     source.ip: '198.51.100.77'
     network.transport: 'udp'
+# A relay that adds "unifi:" is accepted. The keys are fewer than UniFi sends, hence the second finding
+- contains: 'relay unifi: CEF:0|'
+  decoder: unifi-cef
+  rules: [ambiguous-event, device-offline]
+# A second header is refused on 5.0: text in front of the message could come from another program
+- contains: 'relay unifi: Oct 10'
+  decoder: null
+  rule: null
+- contains: 'relay 2026-10-10T16:00:00.000Z unifi CEF'
+  decoder: null
+  rule: null

@@ -85,6 +85,9 @@ in their conditions, because it is not certain that Wazuh accepts that.
 | `unifi_dns_unix_ms` | `log.syslog.structured_data.unifi_dns_unix_ms` |
 | `unifi_dhcp_message` | `event.action` (lower case), `log.syslog.structured_data.unifi_dhcp_message` |
 | `unifi_dhcp_interface` | `observer.ingress.interface.name` |
+| `unifi_ambiguous` | `tags`: `unifi-ambiguous` |
+| `unifi_unlisted` | `tags`: `unifi-unlisted` |
+| `unifi_reputation_result` | `log.syslog.structured_data.unifi_reputation_result`; `event.action` is `ip_reputation_block` for a block, else `ip_reputation_other` |
 | `unifi_device_firmware` | `log.syslog.structured_data.unifi_device_firmware`. Only for Wi-Fi password failures |
 | `unifi_device_process` | `process.name`, `log.syslog.structured_data.unifi_device_process`. Only for Wi-Fi password failures |
 
@@ -146,7 +149,7 @@ These 134 are only stored as `log.syslog.structured_data.<name>`.
 | --- | --- |
 | `event.action` | What happened, one value per event, for example `internet_down`. Most rules look only at this field |
 | `event.category`, `event.type`, `event.kind`, `event.outcome` | Standard classification |
-| `event.dataset` | `unifi.cef`, `unifi.dns`, `unifi.dhcp` or `unifi.device` |
+| `event.dataset` | `unifi.cef`, `unifi.dns`, `unifi.dhcp`, `unifi.reputation` or `unifi.device` |
 | `event.start` | The device's own time: `UNIFIutcTime`, or the time in a DNS event. The time in the syslog header is not used, because it has no year and no time zone |
 | `observer.hostname` | Host name from the syslog header, if there is one |
 | `related.ip`, `related.user` | All addresses and users of the event together |
@@ -177,6 +180,8 @@ is created.
 | 100111 | 2 | none | | No rule. Find ad blocking with `event.action: dns_ad_block` |
 | 100112 | 3 | `dns-content-filter-block` | informational |  |
 | 100113 | 8 | none | | **No equivalent.** It counts 30 blocked lookups from one client in 10 minutes. See "Counting rules" |
+| 100116 | 2 | `ip-reputation-block` | informational | 4.14 shows no alert for these by default. An internet connection sees many a day; switch the rule off if that is too much, the events stay |
+| 100208 | 7 | `ambiguous-event` | medium | `unifi_settings_section` is empty in such events, so `firewall-config-changed` cannot fire |
 | 100200 | 5 | `admin-access` | low |  |
 | 100201 | 5 | `config-modified` | low |  |
 | 100202 | 5 | `config-created` | low |  |
@@ -208,10 +213,11 @@ is created.
 | 100334 | 0 | none | | **Not needed.** It undoes a clash with a built-in 4.14 decoder |
 | 100335 | 5 | `wifi-password-mismatch` | low |  |
 | 100336 | 8 | none | | **No equivalent.** It counts 8 password failures in 2 minutes. See "Counting rules" |
+| 100337, 100338 | 0 | none | | **Not decoded.** Empty error lines that come with each reputation block |
 | 100390 | 12 | `severity-high` | high | Only events without a specific rule |
 | 100391 | 10 | `severity-elevated` | high | Only events without a specific rule |
 | 100392 | 5 | `severity-moderate` | low | Only events without a specific rule |
-| none | | `ambiguous-event` | medium | New. The event holds a name that looks like further log fields. Comes in addition to the rule for the event itself |
+| 100115 | 3 | `ambiguous-event` | medium | The event holds a name that looks like further log fields. Comes in addition to the rule for the event itself |
 
 ### One event, one finding (with one exception)
 

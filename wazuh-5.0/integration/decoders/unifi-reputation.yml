@@ -1,0 +1,41 @@
+# Connections the gateway blocked because of the address's reputation. The gateway hands each block to a
+# script of its own; when that script fails, ulogd logs the call, and this line is the only syslog record.
+# The two error lines that come with each block hold no detail and are not accepted by the root decoder.
+name: decoder/unifi-reputation/0
+enabled: true
+metadata:
+  title: UniFi IP reputation
+  description: Connections a UniFi gateway blocked because of an address's reputation
+  author: evangress
+  references:
+    - https://github.com/evangress/wazuh-unifi-decoder
+parents:
+  - decoder/unifi/0
+check:
+  - event.original: regex_match('^(?:<\\d{1,3}>)?(?:(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2}))\\s+[\\w.-]+\\s+)?ulogd(?:\\[\\d+\\])?:\\sIP_REPUTATION_ALERT:\\s')
+normalize:
+  - map:
+      - event.dataset: unifi.reputation
+      - event.provider: ulogd
+      - process.name: ulogd
+      - event.category: array_append(network)
+      - event.type: array_append(info)
+      - event.action: ip_reputation_other
+      - message: regex_extract($event.original, '\\bulogd(?:\\[\\d+\\])?:\\s(.*)$')
+      - _unifi.unifi_reputation_result: regex_extract($message, '\\s-k msg -[vj] "([^"]*)"')
+      - source.ip: regex_extract($message, '\\s-k srcip -[vj] "([0-9A-Fa-f.:]+)"')
+      - _source_port: regex_extract($message, '\\s-k src_port -[vj] "(\\d+)"')
+      - source.port: to_int($_source_port)
+      - destination.ip: regex_extract($message, '\\s-k dstip -[vj] "([0-9A-Fa-f.:]+)"')
+      - _destination_port: regex_extract($message, '\\s-k dest_port -[vj] "(\\d+)"')
+      - destination.port: to_int($_destination_port)
+      - _protocol: regex_extract($message, '\\s-k protocol -[vj] "([^"]*)"')
+      - network.transport: lowercase($_protocol)
+  - check:
+      - _unifi.unifi_reputation_result: IPReputationBlock
+    map:
+      - event.action: ip_reputation_block
+      - event.type: array_append(denied)
+  - map:
+      - related.ip: array_append_any($source.ip, $destination.ip)
+      - log.syslog.structured_data: $_unifi

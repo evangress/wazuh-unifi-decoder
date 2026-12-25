@@ -105,7 +105,7 @@ def plant(simulator, lines):
     count = 0
     for (kind, *layout), line in layouts.items():
         head, tail = line.rsplit("|", 1)
-        usual = set(simulator.detect(simulator.decode(line)))
+        usual = set(simulator.detect(simulator.decode(line))) - {"ambiguous-event"}
         # What other lines of this kind have and this one lacks, in their order.
         lacking = [[key for key in other[1:] if key not in layout] for other in layouts if other[0] == kind]
         for key in filter(FREE.fullmatch, layout):
@@ -244,7 +244,7 @@ def check(schema_path=None):
             problems.append(f"sample {label}: {len(matched)} findings")
     if open_plants(cef) != OPEN:
         problems.append(f"sequences that nothing can tell apart are {sorted(open_plants(cef))}")
-    for line, text in plant(simulator, [line for _, line, entry in pairs if "line" not in entry]):
+    for line, text in plant(simulator, [line for _, line, entry in pairs if "line" not in entry and entry["decoder"]]):
         problems.append(f"planted key: {text} in {line}")
     return problems, len(decoders), len(rules), len(fields), len(pairs), sorted(set(rules) - hit)
 

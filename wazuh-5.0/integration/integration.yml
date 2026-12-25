@@ -3,7 +3,7 @@
 metadata:
   title: unifi
   author: evangress
-  description: UniFi Network and UniFi OS logs (CEF events, DNS filtering, DHCP, Wi-Fi password failures)
+  description: UniFi Network and UniFi OS logs (CEF events, DNS filtering, DHCP, IP reputation, Wi-Fi password failures)
   documentation: https://github.com/evangress/wazuh-unifi-decoder
   references:
     - https://github.com/evangress/wazuh-unifi-decoder

@@ -9,8 +9,8 @@
 | File | What it is |
 | --- | --- |
 | `integration/integration.yml` | The integration `unifi`, which holds everything else |
-| `integration/decoders/` | Five decoders: an entry point, and one each for CEF events, DNS filtering, DHCP and Wi-Fi password failures |
-| `integration/rules/` | 40 rules |
+| `integration/decoders/` | Six decoders: an entry point, and one each for CEF events, DNS filtering, DHCP, IP reputation blocks and Wi-Fi password failures |
+| `integration/rules/` | 41 rules |
 | `load.py` | Loads all of it through the API. Needs only Python 3 (written with 3.14) |
 | `logtest.py` | Sends `samples/events.log` through the server's `/logtest` and compares the results |
 | `MAPPING.md` | Every 4.14 field and rule and what became of it |
@@ -56,7 +56,7 @@ Good to know:
   old one in a note; delete the old one yourself.
 - After a change to a rule's level, findings can show the old level until the indexer restarts (seen in 5.0.0). The
   match itself uses the new rule at once.
-- Wazuh allows 50 rules in a detector of your own, and 10 such detectors. This integration uses 40 rules and one
+- Wazuh allows 50 rules in a detector of your own, and 10 such detectors. This integration uses 41 rules and one
   detector.
 - Changes you made to these decoders and rules in the dashboard are overwritten by the next run.
 - The certificate is always verified, unless you pass `--insecure`.
